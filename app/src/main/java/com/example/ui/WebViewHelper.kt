@@ -580,28 +580,83 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
           window.__nachoUpdaterMenuInstalled = true;
 
-          var timer = null;
-          function scheduleCheck(delay) {
-            if (timer) clearTimeout(timer);
-            timer = setTimeout(function() {
-              timer = null;
-              ensureMenuEnhancements();
-            }, delay || 50);
+          var rafPending = false;
+          var trailingTimer = null;
+
+          function scheduleInstantSync() {
+            if (isRunning) return;
+            if (!rafPending) {
+              rafPending = true;
+              var runRaf = function() {
+                rafPending = false;
+                ensureMenuEnhancements();
+              };
+              if (typeof window.requestAnimationFrame === 'function') {
+                window.requestAnimationFrame(runRaf);
+              } else {
+                setTimeout(runRaf, 16);
+              }
+            }
+            if (!trailingTimer) {
+              trailingTimer = setTimeout(function() {
+                trailingTimer = null;
+                ensureMenuEnhancements();
+              }, 80);
+            }
+          }
+
+          var KEY_IDS = {
+            'ca-container': true,
+            'zonaAgregar': true,
+            'zonaAgregarAbajo': true,
+            'btnAbajo': true,
+            'btnAgregarExistentes': true,
+            'btnMoverCategoria': true,
+            'btnPaginaPrincipal': true,
+            'btnVistaGeneral': true,
+            'contenedorBotonAtras': true,
+            'resultadoBusqueda': true
+          };
+
+          function isKeyMutation(mutations) {
+            if (!mutations || !mutations.length) return false;
+            for (var m = 0; m < mutations.length; m++) {
+              var target = mutations[m].target;
+              if (!target || target.nodeType !== 1) continue;
+              if (target.id && KEY_IDS[target.id]) return true;
+              if (target.classList && (
+                target.classList.contains('menu-categorias-panel') ||
+                target.classList.contains('menu-config-panel') ||
+                target.classList.contains('modal')
+              )) {
+                return true;
+              }
+            }
+            return false;
           }
 
           ensureMenuEnhancements();
+          /* Bubble phase runs immediately after the site's onclick handler updates state */
           document.addEventListener('click', function() {
-            scheduleCheck(30);
-          }, true);
-          window.addEventListener('popstate', function() { scheduleCheck(50); });
-          window.addEventListener('hashchange', function() { scheduleCheck(50); });
+            if (!isRunning) ensureMenuEnhancements();
+            scheduleInstantSync();
+          }, false);
+          window.addEventListener('popstate', function() {
+            ensureMenuEnhancements();
+            scheduleInstantSync();
+          });
+          window.addEventListener('hashchange', function() {
+            ensureMenuEnhancements();
+            scheduleInstantSync();
+          });
           if (window.history && !window.__nachoHistoryHooked) {
             window.__nachoHistoryHooked = true;
             var origPush = window.history.pushState;
             if (typeof origPush === 'function') {
               window.history.pushState = function() {
                 var res = origPush.apply(this, arguments);
-                scheduleCheck(50);
+                ensureMenuEnhancements();
+                scheduleInstantSync();
                 return res;
               };
             }
@@ -609,14 +664,21 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             if (typeof origReplace === 'function') {
               window.history.replaceState = function() {
                 var res = origReplace.apply(this, arguments);
-                scheduleCheck(50);
+                ensureMenuEnhancements();
+                scheduleInstantSync();
                 return res;
               };
             }
           }
           if (typeof MutationObserver !== 'undefined' && document.body) {
-            var obs = new MutationObserver(function() {
-              if (!isRunning) scheduleCheck(60);
+            var obs = new MutationObserver(function(mutations) {
+              if (isRunning) return;
+              if (isKeyMutation(mutations)) {
+                /* Zero-frame immediate sync before browser paints */
+                ensureMenuEnhancements();
+              } else {
+                scheduleInstantSync();
+              }
             });
             obs.observe(document.body, {
               childList: true,

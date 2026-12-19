@@ -273,8 +273,8 @@ object WebEleganceTheme {
               /* Collector Car Cards (preserve original sizes/padding/grid) */
               '#ca-container:not(.vista-general) .ca-card {',
               '  border-radius: 14px !important;',
-              '  border: 1px solid rgba(15, 23, 42, 0.10) !important;',
-              '  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.36), 0 2px 5px rgba(0, 0, 0, 0.14) !important;',
+              '  border: 1.5px solid rgba(34, 211, 238, 0.42) !important;',
+              '  box-shadow: 0 0 10px rgba(6, 182, 212, 0.20), 0 8px 20px -6px rgba(0, 0, 0, 0.36), 0 2px 5px rgba(0, 0, 0, 0.14) !important;',
               '}',
               '#ca-container:not(.vista-general) .nombre-textarea {',
               '  border-color: rgba(15, 23, 42, 0.14) !important;',
