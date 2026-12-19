@@ -242,21 +242,21 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               'box-sizing: border-box',
               'min-height: 40px',
               hasFlexGap ? 'margin-top: 0px' : 'margin-top: 8px',
-              'padding: 10px 14px',
-              'border: none',
+              'padding: 10px 12px',
+              'border: 1px solid rgba(255, 255, 255, 0.16)',
               'border-radius: ' + radius,
               'cursor: pointer',
               'display: flex',
               'align-items: center',
               'justify-content: center',
-              'gap: 8px',
+              'gap: 7px',
               'font-family: ' + fontFamily,
-              'font-size: ' + fontSize,
+              'font-size: 13px',
               'font-weight: 700',
               'line-height: 1.2',
               'color: #FFFFFF',
               'background: linear-gradient(135deg, #FF5722 0%, #D84315 100%)',
-              'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25)'
+              'box-shadow: 0 4px 12px rgba(216, 67, 21, 0.35)'
             ].join(';');
 
             var svgNS = 'http://www.w3.org/2000/svg';

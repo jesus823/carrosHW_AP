@@ -110,6 +110,20 @@ object WebEleganceTheme {
               '  border-radius: 12px !important;',
               '  box-shadow: 0 6px 16px rgba(234, 179, 8, 0.30) !important;',
               '  font-weight: 700 !important;',
+              '  white-space: nowrap !important;',
+              '  width: auto !important;',
+              '  min-width: max-content !important;',
+              '  height: auto !important;',
+              '  min-height: 32px !important;',
+              '  padding: 6px 11px !important;',
+              '  display: inline-flex !important;',
+              '  align-items: center !important;',
+              '  justify-content: center !important;',
+              '  gap: 5px !important;',
+              '  font-size: 12px !important;',
+              '  line-height: 1.15 !important;',
+              '  flex-shrink: 0 !important;',
+              '  overflow: visible !important;',
               '}',
               '[data-nacho-ui="action-subir"] {',
               '  background: linear-gradient(135deg, #22C55E 0%, #16A34A 100%) !important;',
@@ -118,6 +132,9 @@ object WebEleganceTheme {
               '  border-radius: 12px !important;',
               '  box-shadow: 0 6px 18px rgba(22, 163, 74, 0.38) !important;',
               '  font-weight: 700 !important;',
+              '  white-space: nowrap !important;',
+              '  height: auto !important;',
+              '  flex-shrink: 0 !important;',
               '}',
               '[data-nacho-ui="action-agregar"] {',
               '  background: linear-gradient(135deg, #22D3EE 0%, #0891B2 100%) !important;',
@@ -126,6 +143,9 @@ object WebEleganceTheme {
               '  border-radius: 12px !important;',
               '  box-shadow: 0 6px 18px rgba(8, 145, 178, 0.36) !important;',
               '  font-weight: 700 !important;',
+              '  white-space: nowrap !important;',
+              '  height: auto !important;',
+              '  flex-shrink: 0 !important;',
               '}',
               '[data-nacho-ui="action-trasladar"] {',
               '  background: linear-gradient(135deg, #D9AD90 0%, #B78363 100%) !important;',
@@ -134,6 +154,9 @@ object WebEleganceTheme {
               '  border-radius: 12px !important;',
               '  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.28) !important;',
               '  font-weight: 700 !important;',
+              '  white-space: nowrap !important;',
+              '  height: auto !important;',
+              '  flex-shrink: 0 !important;',
               '}',
               '[data-nacho-ui="action-total"] {',
               '  background: rgba(11, 17, 30, 0.84) !important;',
@@ -145,17 +168,27 @@ object WebEleganceTheme {
               '  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32) !important;',
               '  font-variant-numeric: tabular-nums !important;',
               '  font-weight: 700 !important;',
+              '  white-space: nowrap !important;',
+              '  flex-shrink: 0 !important;',
               '}',
 
               /* Config Dropdown Dark Glass */
               '[data-nacho-ui="config-menu"] {',
-              '  background: rgba(13, 19, 34, 0.92) !important;',
-              '  border: 1px solid rgba(255, 255, 255, 0.16) !important;',
+              '  background: linear-gradient(180deg, rgba(13, 19, 34, 0.95) 0%, rgba(10, 15, 28, 0.96) 100%) padding-box, linear-gradient(135deg, #7C3AED 0%, #5B5EF6 52%, #3B82F6 100%) border-box !important;',
+              '  background-origin: border-box !important;',
+              '  background-clip: padding-box, border-box !important;',
+              '  border: 2px solid transparent !important;',
               '  border-radius: 18px !important;',
               '  backdrop-filter: blur(18px) !important;',
               '  -webkit-backdrop-filter: blur(18px) !important;',
-              '  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;',
-              '  padding: 12px !important;',
+              '  box-shadow: 0 0 18px rgba(99, 102, 241, 0.42), 0 0 6px rgba(124, 58, 237, 0.34), 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(165, 180, 252, 0.16) !important;',
+              '  padding: 10px !important;',
+              '}',
+              '[data-nacho-ui="config-menu-inner"] {',
+              '  background: transparent !important;',
+              '  border: none !important;',
+              '  box-shadow: none !important;',
+              '  padding: 0 !important;',
               '}',
               '[data-nacho-ui="menu-editar"] {',
               '  background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%) !important;',
@@ -340,17 +373,51 @@ object WebEleganceTheme {
               }
             }
 
-            /* 5. Config dropdown container */
+            /* 5. Config dropdown container — promote to outer card if Editar sits right above */
+            var outerMenu = configMenuContainer;
             if (configMenuContainer) {
-              tag(configMenuContainer, 'config-menu');
+              var p = configMenuContainer.parentElement;
+              var steps = 0;
+              while (p && p !== document.body && p !== document.documentElement && steps < 2) {
+                var pTxt = normTxt(p.textContent);
+                if (p.children.length <= 8 && pTxt.indexOf('editar') !== -1 && pTxt.indexOf('coleccion') === -1 && pTxt.indexOf('buscar') === -1) {
+                  outerMenu = p;
+                  break;
+                }
+                p = p.parentElement;
+                steps++;
+              }
+              if (outerMenu !== configMenuContainer) {
+                tag(configMenuContainer, 'config-menu-inner');
+              }
+              tag(outerMenu, 'config-menu');
+            }
+
+            /* Re-tag menu buttons inside the outer menu so Editar is always styled */
+            if (outerMenu) {
+              var menuBtns = outerMenu.querySelectorAll('button, a, [role="button"]');
+              for (var mb = 0; mb < menuBtns.length; mb++) {
+                var mbtn = menuBtns[mb];
+                if (mbtn.id === 'nacho-android-update-btn') continue;
+                if (mbtn.getAttribute('data-nacho-bg-styled') === 'true') continue;
+                var mt = normTxt(mbtn.textContent);
+                if (mt === 'editar') {
+                  tag(mbtn, 'menu-editar');
+                } else if (mt.indexOf('edicion libre') !== -1 && mt.indexOf('bloquead') !== -1) {
+                  tag(mbtn, 'menu-edicion-lock');
+                } else if (mt.indexOf('enviar a drive') !== -1) {
+                  tag(mbtn, 'menu-drive');
+                } else if (mt.indexOf('fijar vista') !== -1) {
+                  tag(mbtn, 'menu-fijar');
+                }
+              }
             }
 
             /* 6. Car cards (white cards in grid) */
             var divs = document.querySelectorAll('div, article');
             for (var c = 0; c < divs.length; c++) {
               var card = divs[c];
-              if (configMenuContainer && configMenuContainer.contains(card)) continue;
-              if (card === configMenuContainer) continue;
+              if (outerMenu && (outerMenu.contains(card) || card === outerMenu)) continue;
               var cr = card.getBoundingClientRect();
               if (cr.width < vw * 0.24 || cr.width > vw * 0.56 || cr.height < 140 || cr.height > 430) continue;
               if (cr.top < 200) continue;
