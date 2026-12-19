@@ -20,9 +20,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -517,27 +519,39 @@ fun WebAppScreen(
                 }
             }
 
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = ObsidianVoid.copy(alpha = 0.72f),
-                border = BorderStroke(0.75.dp, BorderSteel.copy(alpha = 0.75f)),
+            BoxWithConstraints(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 3.dp, end = 104.dp)
-                    .testTag("app_version_badge")
+                    .fillMaxWidth()
+                    .height(30.dp)
+                    .align(Alignment.BottomStart)
             ) {
-                Text(
-                    text = stringResource(
-                        R.string.app_version_badge_format,
-                        BuildConfig.VERSION_NAME
-                    ),
-                    color = SilverChrome,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 12.sp,
-                    maxLines = 1,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = maxWidth * 0.19f)
+                        .width(maxWidth * 0.115f)
+                        .height(30.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = ObsidianVoid.copy(alpha = 0.62f),
+                        border = BorderStroke(0.75.dp, BorderSteel.copy(alpha = 0.65f)),
+                        modifier = Modifier.testTag("app_version_badge")
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.app_version_badge_format,
+                                BuildConfig.VERSION_NAME
+                            ),
+                            color = SilverChrome,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 12.sp,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                        )
+                    }
+                }
             }
         }
     }
