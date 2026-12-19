@@ -79,50 +79,9 @@ private class BlobDownloadBridge(
 
 private const val TRUSTED_UPDATER_HOST = "nachocarroshwbd.vercel.app"
 
-data class SuggestedBackground(
-    val id: String,
-    val titleRes: Int,
-    val drawableRes: Int,
-    val fileName: String
-)
-
-val SUGGESTED_BACKGROUNDS: List<SuggestedBackground> = listOf(
-    SuggestedBackground(
-        id = "garage_neon",
-        titleRes = R.string.bg_suggestion_garage_neon,
-        drawableRes = R.drawable.img_bg_garage_neon_1797694377006,
-        fileName = "fondo_garaje_neon.jpg"
-    ),
-    SuggestedBackground(
-        id = "synthwave",
-        titleRes = R.string.bg_suggestion_synthwave,
-        drawableRes = R.drawable.img_bg_delorean_synthwave_1797694377166,
-        fileName = "fondo_delorean_synthwave.jpg"
-    ),
-    SuggestedBackground(
-        id = "racing_circuit",
-        titleRes = R.string.bg_suggestion_circuit,
-        drawableRes = R.drawable.img_bg_racing_circuit_1797694377523,
-        fileName = "fondo_circuito_nocturno.jpg"
-    ),
-    SuggestedBackground(
-        id = "iridescent_waves",
-        titleRes = R.string.bg_suggestion_iridescent,
-        drawableRes = R.drawable.img_bg_iridescent_waves_1797694377621,
-        fileName = "fondo_ondas_neon.jpg"
-    ),
-    SuggestedBackground(
-        id = "blueprint_grid",
-        titleRes = R.string.bg_suggestion_blueprint,
-        drawableRes = R.drawable.img_bg_blueprint_grid_1797694379158,
-        fileName = "fondo_blueprint.jpg"
-    )
-)
-
 private class UpdaterMenuBridge(
     private val webView: WebView,
-    private val onOpenUpdates: () -> Unit,
-    private val onBackgroundButtonClicked: () -> Unit
+    private val onOpenUpdates: () -> Unit
 ) {
     private fun isTrustedPage(): Boolean {
         val currentUri = webView.url?.toUri()
@@ -136,15 +95,6 @@ private class UpdaterMenuBridge(
         webView.post {
             if (isTrustedPage()) {
                 onOpenUpdates()
-            }
-        }
-    }
-
-    @JavascriptInterface
-    fun markBackgroundPickerOpen() {
-        webView.post {
-            if (isTrustedPage()) {
-                onBackgroundButtonClicked()
             }
         }
     }
@@ -264,12 +214,6 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             target.style.setProperty('border', '1px solid rgba(255, 255, 255, 0.25)', 'important');
             target.style.setProperty('box-shadow', '0 3px 10px rgba(89, 72, 230, 0.38)', 'important');
             target.style.setProperty('font-weight', '700', 'important');
-
-            target.addEventListener('click', function() {
-              if (window.AndroidUpdaterBridge && typeof window.AndroidUpdaterBridge.markBackgroundPickerOpen === 'function') {
-                window.AndroidUpdaterBridge.markBackgroundPickerOpen();
-              }
-            }, false);
           }
 
           function createUpdateButton(container) {
@@ -424,8 +368,7 @@ fun createConfiguredWebView(
     onWebPermissionRequest: (PermissionRequest) -> Unit,
     onWebPermissionRequestCanceled: (PermissionRequest?) -> Unit = {},
     updateMenuLabel: String = "",
-    onOpenUpdates: () -> Unit = {},
-    onBackgroundButtonClicked: () -> Unit = {}
+    onOpenUpdates: () -> Unit = {}
 ): WebView {
     val webView = WebView(context)
     webView.layoutParams = ViewGroup.LayoutParams(
@@ -466,7 +409,7 @@ fun createConfiguredWebView(
         "AndroidBlobBridge"
     )
     webView.addJavascriptInterface(
-        UpdaterMenuBridge(webView, onOpenUpdates, onBackgroundButtonClicked),
+        UpdaterMenuBridge(webView, onOpenUpdates),
         "AndroidUpdaterBridge"
     )
 
@@ -791,42 +734,6 @@ fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUp
             previewBitmap = preview
         )
     }
-}
-
-fun stageSuggestedBackground(
-    context: Context,
-    suggestion: SuggestedBackground
-): StagedUploadItem? {
-    return runCatching {
-        val uploadsDir = File(context.cacheDir, "uploads").apply { mkdirs() }
-        val targetFile = File(uploadsDir, "bg_${suggestion.id}_${System.currentTimeMillis()}.jpg")
-        val copied = runCatching {
-            context.resources.openRawResource(suggestion.drawableRes).use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
-                }
-            }
-            targetFile.length() > 0L
-        }.getOrDefault(false)
-
-        if (!copied) {
-            val bitmap = BitmapFactory.decodeResource(context.resources, suggestion.drawableRes)
-                ?: return@runCatching null
-            FileOutputStream(targetFile).use { output ->
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
-            }
-            bitmap.recycle()
-        }
-
-        val authority = "${context.packageName}.fileprovider"
-        val contentUri = FileProvider.getUriForFile(context, authority, targetFile)
-        val preview = decodePreviewImageBitmap(context, contentUri)
-        StagedUploadItem(
-            uri = contentUri,
-            displayName = suggestion.fileName,
-            previewBitmap = preview
-        )
-    }.getOrNull()
 }
 
 fun prepareWebViewUploadUris(context: Context, uris: List<Uri>): Array<Uri> {

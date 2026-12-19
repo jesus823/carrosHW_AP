@@ -46,7 +46,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
@@ -59,7 +58,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -87,13 +85,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -122,13 +118,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private const val BACKGROUND_PICK_WINDOW_MS = 60_000L
-
 private class PendingImageSourceRequest(
     val isImageOnly: Boolean,
     val isMultiple: Boolean,
-    val mimeTypes: Array<String>,
-    val isBackgroundPick: Boolean = false
+    val mimeTypes: Array<String>
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -154,7 +147,6 @@ fun WebAppScreen(
     var pendingUploadConfirmation by remember { mutableStateOf<List<StagedUploadItem>?>(null) }
     var pendingBlobSave by remember { mutableStateOf<PendingBlobSave?>(null) }
     var pendingWebPermissionRequest by remember { mutableStateOf<PermissionRequest?>(null) }
-    var lastBackgroundClickAtMillis by remember { mutableStateOf(0L) }
     val currentPendingFileCallback by rememberUpdatedState(pendingFileCallback)
     val currentPendingWebPermission by rememberUpdatedState(pendingWebPermissionRequest)
 
@@ -191,7 +183,6 @@ fun WebAppScreen(
         pendingImageSourceRequest = null
         pendingUploadConfirmation = null
         lastFileChooserRequest = null
-        lastBackgroundClickAtMillis = 0L
         pendingFileCallback?.onReceiveValue(null)
         pendingFileCallback = null
     }
@@ -376,17 +367,13 @@ fun WebAppScreen(
                             val isImageOnly = isImageOnlyAccept(acceptTypes)
                             val isMultiple =
                                 params?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE
-                            val now = System.currentTimeMillis()
-                            val isBackgroundPick = lastBackgroundClickAtMillis > 0L &&
-                                (now - lastBackgroundClickAtMillis) <= BACKGROUND_PICK_WINDOW_MS
                             val request = PendingImageSourceRequest(
                                 isImageOnly = isImageOnly,
                                 isMultiple = isMultiple,
-                                mimeTypes = mimeTypes,
-                                isBackgroundPick = isBackgroundPick
+                                mimeTypes = mimeTypes
                             )
                             lastFileChooserRequest = request
-                            if (isImageOnly || isBackgroundPick) {
+                            if (isImageOnly) {
                                 pendingImageSourceRequest = request
                                 true
                             } else {
@@ -486,9 +473,6 @@ fun WebAppScreen(
                         ),
                         onOpenUpdates = {
                             showSettingsDialog = true
-                        },
-                        onBackgroundButtonClicked = {
-                            lastBackgroundClickAtMillis = System.currentTimeMillis()
                         }
                     ).also { webView ->
                         mainWebView = webView
@@ -635,25 +619,8 @@ fun WebAppScreen(
 
     pendingImageSourceRequest?.let { request ->
         ImageSourcePickerSheet(
-            showSuggestedBackgrounds = request.isBackgroundPick,
             onDismiss = {
                 cancelPendingFileUpload()
-            },
-            onPickSuggestedBackground = { suggestion ->
-                pendingImageSourceRequest = null
-                coroutineScope.launch {
-                    val staged = withContext(Dispatchers.IO) {
-                        stageSuggestedBackground(context, suggestion)
-                    }
-                    if (staged == null) {
-                        cancelPendingFileUpload()
-                        snackbarHostState.showSnackbar(
-                            context.getString(R.string.file_chooser_error)
-                        )
-                    } else {
-                        pendingUploadConfirmation = listOf(staged)
-                    }
-                }
             },
             onPickAllFiles = {
                 pendingImageSourceRequest = null
@@ -733,7 +700,6 @@ fun WebAppScreen(
                 pendingFileCallback = null
                 pendingUploadConfirmation = null
                 lastFileChooserRequest = null
-                lastBackgroundClickAtMillis = 0L
                 callback?.onReceiveValue(items.map { it.uri }.toTypedArray())
             },
             onChangeSelection = {
@@ -741,7 +707,7 @@ fun WebAppScreen(
                 val prevRequest = lastFileChooserRequest
                 if (prevRequest == null) {
                     cancelPendingFileUpload()
-                } else if (prevRequest.isImageOnly || prevRequest.isBackgroundPick) {
+                } else if (prevRequest.isImageOnly) {
                     pendingImageSourceRequest = prevRequest
                 } else {
                     val launched = runCatching {
@@ -976,9 +942,7 @@ private fun UploadPreviewItemCard(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImageSourcePickerSheet(
-    showSuggestedBackgrounds: Boolean,
     onDismiss: () -> Unit,
-    onPickSuggestedBackground: (SuggestedBackground) -> Unit,
     onPickAllFiles: () -> Unit,
     onPickGallery: () -> Unit,
     onPickGooglePhotos: () -> Unit
@@ -1000,62 +964,17 @@ private fun ImageSourcePickerSheet(
                 .padding(bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (showSuggestedBackgrounds) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = RacingOrange,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.bg_suggestions_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.bg_suggestions_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("suggested_backgrounds_row")
-                ) {
-                    items(SUGGESTED_BACKGROUNDS, key = { it.id }) { suggestion ->
-                        SuggestedBackgroundCard(
-                            suggestion = suggestion,
-                            onClick = { onPickSuggestedBackground(suggestion) }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                HorizontalDivider(color = BorderSteel.copy(alpha = 0.45f))
-                Text(
-                    text = stringResource(R.string.bg_attach_own_label),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            } else {
-                Text(
-                    text = stringResource(R.string.picker_sheet_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(R.string.picker_sheet_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
+            Text(
+                text = stringResource(R.string.picker_sheet_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(R.string.picker_sheet_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(4.dp))
 
             ImageSourceOptionCard(
                 icon = Icons.Rounded.FolderOpen,
@@ -1080,61 +999,6 @@ private fun ImageSourcePickerSheet(
                 accentTint = MaterialTheme.colorScheme.secondary,
                 testTag = "pick_google_photos_option",
                 onClick = onPickGooglePhotos
-            )
-        }
-    }
-}
-
-@Composable
-private fun SuggestedBackgroundCard(
-    suggestion: SuggestedBackground,
-    onClick: () -> Unit
-) {
-    val label = stringResource(suggestion.titleRes)
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = ObsidianVoid,
-        border = BorderStroke(1.dp, BorderSteel.copy(alpha = 0.7f)),
-        tonalElevation = 2.dp,
-        modifier = Modifier
-            .width(106.dp)
-            .height(152.dp)
-            .testTag("bg_suggestion_${suggestion.id}")
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = suggestion.drawableRes),
-                contentDescription = label,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                ObsidianVoid.copy(alpha = 0.88f)
-                            )
-                        )
-                    )
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = SilverChrome,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 7.dp)
             )
         }
     }

@@ -39,14 +39,6 @@
     <string name="settings_current_version">Versión instalada: v%1$s (código %2$d)</string>
     <string name="app_version_badge_format">v%1$s</string>
     <string name="update_menu_item_label">Actualizar app (v%1$s)</string>
-    <string name="bg_suggestions_title">Fondos sugeridos (IA)</string>
-    <string name="bg_suggestions_subtitle">Toca un fondo temático para tu colección o adjunta el tuyo</string>
-    <string name="bg_attach_own_label">O adjunta una imagen propia</string>
-    <string name="bg_suggestion_garage_neon">Garaje Neón</string>
-    <string name="bg_suggestion_synthwave">Synthwave 80s</string>
-    <string name="bg_suggestion_circuit">Circuito Noche</string>
-    <string name="bg_suggestion_iridescent">Ondas Neón</string>
-    <string name="bg_suggestion_blueprint">Blueprint</string>
     <string name="update_card_title">Actualizaciones de la app</string>
     <string name="update_card_subtitle">Descarga e instala nuevas versiones sin usar cable USB y sin perder tus datos.</string>
     <string name="update_check_button">Buscar actualización</string>
