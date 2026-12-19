@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">Nacho Carros</string>
+    <string name="splash_subtitle">Cargando colección…</string>
+    <string name="offline_title">Sin conexión a internet</string>
+    <string name="offline_message">Verifica tu conexión Wi-Fi o datos móviles para cargar Nacho Carros HW BD.</string>
+    <string name="error_title">No se pudo cargar la página</string>
+    <string name="error_message">Ocurrió un problema al conectar con el servidor. Inténtalo nuevamente en unos segundos.</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="action_open_browser">Abrir en navegador</string>
+    <string name="action_accept">Aceptar</string>
+    <string name="action_cancel">Cancelar</string>
+    <string name="action_close">Cerrar</string>
+    <string name="download_started">Descargando archivo…</string>
+    <string name="download_saved">Archivo guardado correctamente</string>
+    <string name="download_failed">No se pudo completar la descarga</string>
+    <string name="file_chooser_error">No se pudo abrir el selector de archivos</string>
+    <string name="external_link_error">No se encontró una aplicación para abrir este enlace</string>
+    <string name="camera_permission_denied">Permiso de cámara denegado. Actívalo en ajustes para escanear.</string>
+    <string name="app_icon_content_description">Ícono de Nacho Carros</string>
+    <string name="splash_camaro_patent_content_description">Plano de patente del Chevrolet Camaro 1966</string>
+    <string name="splash_looney_title">¿Qué hay de nuevo, viejo?</string>
+    <string name="picker_sheet_title">Seleccionar imagen</string>
+    <string name="picker_sheet_subtitle">Elige desde dónde quieres buscar tu foto o archivo</string>
+    <string name="picker_all_files_title">Todos los archivos y carpetas</string>
+    <string name="picker_all_files_desc">Ver almacenamiento, capturas, descargas y carpetas</string>
+    <string name="picker_gallery_title">Galería del celular</string>
+    <string name="picker_gallery_desc">Abrir galería, álbumes de cámara y capturas</string>
+    <string name="picker_photos_title">Google Fotos</string>
+    <string name="picker_photos_desc">Selector rápido de Google Fotos</string>
+    <string name="picker_gallery_chooser_title">Elegir galería</string>
+    <string name="upload_confirm_title">Verificar imagen</string>
+    <string name="upload_confirm_title_multiple">Verificar archivos (%1$d)</string>
+    <string name="upload_confirm_subtitle">Revisa tu selección antes de enviarla a la página</string>
+    <string name="upload_confirm_action">Enviar imagen</string>
+    <string name="upload_confirm_action_multiple">Enviar (%1$d)</string>
+    <string name="upload_change_action">Elegir otra</string>
+</resources>

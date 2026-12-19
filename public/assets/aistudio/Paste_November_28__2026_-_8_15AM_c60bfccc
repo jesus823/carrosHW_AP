@@ -1,0 +1,4992 @@
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Colección Carros Nacho</title>
+    <link rel="icon" type="image/png" href="https://i.ibb.co/KjWtphLv/777.png">
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="styles.css">
+
+    <style>
+        #textoLens:not(.texto-detectado) {
+            background: linear-gradient(90deg, #0b2d52, #1c5a94) !important;
+            color: #ffffff !important;
+        }
+
+        #textoLens.texto-detectado {
+            background: linear-gradient(90deg, #b8fff4, #22d3ee) !important;
+            color: #00323a !important;
+        }
+    </style>
+
+</head>
+
+<div class="barra-superior cargando-config" id="barraSuperior">
+    <div class="dropdown">
+        <button id="btnCategorias" class="btn btn-menu-top btn-sm dropdown-toggle" type="button"
+            data-bs-toggle="dropdown" aria-expanded="false">
+            <i class="bi bi-list"></i> Categorias
+        </button>
+        <div class="dropdown-menu menu-categorias-panel">
+            <div class="categorias-grid">
+                <button class="dropdown-item item-todos" type="button" onclick="filtrarCategoria('')">General</button>
+                <div id="listaCategoriasDinamicas"></div>
+            </div>
+            <button class="dropdown-item item-editar-categoria" type="button" onclick="iniciarCrearCategoria()">
+                Agregar Nueva Categoría</button>
+        </div>
+    </div>
+
+    <div class="dropdown grupo-derecha">
+        <button id="btnConfig" class="btn btn-menu-top btn-sm dropdown-toggle" type="button" data-bs-toggle="dropdown"
+            aria-expanded="false">
+            <i class="bi bi-sliders"></i> Config
+        </button>
+        <div id="menuConfigPanel" class="dropdown-menu dropdown-menu-end menu-config-panel">
+            <div id="contenedorBtnEditar"></div>
+            <div id="contenedorConfigBotones"></div>
+        </div>
+    </div>
+    <div class="check-mantener-vista">
+        <input type="checkbox" id="checkMantenerVista">
+        <label for="checkMantenerVista">Fijar vista</label>
+    </div>
+
+    <button id="btnEdicionLibre" class="btn btn-danger btn-sm" style="display:none;" onclick="activarEdicionLibre()">
+        <i class="bi bi-lock-fill" style="margin-right:6px;"></i> Edición Libre Bloqueada
+    </button>
+    <div class="grupo-derecha ">
+
+        <button id="btnDescargarExcel" class="btn btn-success btn-sm" style="display:none;"
+            onclick="pedirDescargaExcel()" style="display:none;">
+            📤 Enviar a Drive
+        </button>
+        <button id="btnCambiarFondo" class="btn btn-dark btn-sm" style="display:none;" onclick="pedirCambioFondo()">
+            Cambiar Fondo
+        </button>
+    </div>
+</div>
+
+<div id="indicadorVistaFijada" class="indicador-vista-fijada d-none">
+    <i class="bi bi-pin-angle-fill"></i> Vista Fijada
+</div>
+
+
+<button id="btnArriba" onclick="volverArriba()"><i class="bi bi-arrow-up-circle-fill" style="margin-right:6px;"></i>
+    Arriba</button>
+
+<div id="avisoModoEdicion" class="aviso-modo-edicion d-none" onclick="salirEdicionRapido()">
+    <span id="textoAvisoEdicion"><i class="bi bi-tools"></i> Modo Edición</span>
+    <button type="button" onclick="salirEdicionRapido()">Salir</button>
+</div>
+<div class="bloque-principal">
+    <div class="barra-vistas mb-3">
+        <button id="btnPaginaPrincipal" class="btn btn-vista" onclick="irVistaPrincipal()">
+            Página principal
+        </button>
+
+        <img src="https://p4.wallpaperbetter.com/wallpaper/132/223/641/delorean-dmc-delorean-car-car-show-back-to-the-future-hd-wallpaper-preview.jpg"
+            class="logo-centro">
+        <button id="btnVistaGeneral" class="btn btn-vista" onclick="irVistaGeneral()">Vista general</button>
+    </div>
+
+    <div class="text-center mb-4">
+        <div id="contenedorCabecera">
+            <div class="titulo-fondo">
+                <h1>Colección Carros Nacho</h1>
+            </div>
+        </div>
+    </div>
+
+    <div id="zonaBuscar" class="inputs-alineados d-flex gap-2 mb-3">
+        <input id="inputBuscar" class="form-control" placeholder="Buscar" autocomplete="off" autocorrect="off"
+            autocapitalize="off" spellcheck="false" inputmode="search">
+        <button class="btn btn-primary" onclick="buscarCA()">Buscar</button>
+    </div>
+    <div id="zonaLens" class="zona-lens">
+        <button id="btnLensCamara" class="lens-trigger" type="button" onclick="abrirLensCamara()"
+            title="Buscar con camara" aria-label="Buscar con camara">
+            <span class="lens-color lens-color-azul"></span>
+            <span class="lens-color lens-color-rojo"></span>
+            <span class="lens-color lens-color-verde"></span>
+            <span class="lens-color lens-color-amarillo"></span>
+            <i class="bi bi-camera-fill"></i>
+        </button>
+
+        <div id="panelLens" class="lens-panel d-none" aria-live="polite">
+            <button id="btnCerrarLensX" class="lens-cerrar-x" type="button" onclick="cerrarLensCamara()" title="Cerrar"
+                aria-label="Cerrar">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="lens-modos" role="group" aria-label="Busqueda de texto con camara">
+                <button id="btnLensReintentar" class="lens-modo" type="button" onclick="reiniciarEscaneoLens()">
+                    <i class="bi bi-arrow-clockwise"></i>
+                </button>
+            </div>
+            <div class="lens-viewer">
+                <video id="videoLens" autoplay playsinline muted></video>
+
+                <canvas id="canvasLens" class="d-none"></canvas>
+                <div id="lensScanFrame" class="lens-scan-frame"><span class="lens-resize-handle"></span></div>
+                <div id="lensPausaOverlay" class="lens-pausa-overlay d-none">
+                    <i class="bi bi-camera-video-off"></i> Cámara en pausa
+                </div>
+            </div>
+            <div id="estadoLens" class="lens-status">Camara lista.</div>
+            <div id="textoLens" class="lens-text d-none" onclick="window.enviarTextoLens()" role="button"
+                title="Toca para buscar este carro"></div>
+            <div class="lens-actions">
+                <button id="btnFlashLens" class="btn btn-warning btn-sm d-none" type="button"
+                    onclick="toggleFlashLens()">
+                    <i class="bi bi-lightning-charge-fill"></i> Flash
+                </button>
+                <button id="btnCapturarLens" class="btn btn-primary btn-sm" type="button"
+                    onclick="iniciarCapturaLens()">
+                    <i class="bi bi-camera-fill"></i> Capturar
+                </button>
+            </div>
+        </div>
+        <div id="textoLensPersistente" class="lens-text lens-text-persistente d-none"></div>
+    </div>
+    <div id="contenedorBotonAtras" class="text-center mb-3" style="display: none;">
+        <button id="btnAtras" class="btn btn-secondary" onclick="volverAtras()">
+            <i class="bi bi-arrow-left-circle"></i> Atrás
+        </button>
+    </div>
+
+    <div id="zonaAgregar" class="inputs-alineados zona-agregar">
+
+
+        <button id="btnAbajo" class="btn btn-warning" onclick="irAbajo()"
+            style="font-weight: bold; margin-right: auto;">
+            <i class="bi bi-arrow-down-circle-fill"></i> Ir al Final
+        </button>
+
+
+        <button class="btn btn-success" onclick="iniciarSubida()">
+            Subir imagen
+        </button>
+
+        <button id="btnAgregarExistentes" class="btn btn-info d-none" onclick="iniciarSeleccionCategoria()">
+            Agregar existentes
+        </button>
+
+        <button id="btnMoverCategoria" class="btn btn-outline-dark d-none" onclick="toggleMoverCategoria()">
+            Mover
+        </button>
+
+        <div id="contadorCA" class="badge bg-dark px-3 py-2" style="font-size:10px; border-radius:14px;">
+            0
+        </div>
+
+
+    </div>
+
+</div>
+
+<input type="file" id="inputSubirImagen" hidden accept="image/*" onchange="agregarCAAutomatico(this)">
+<div id="resultadoBusqueda" class="text-center fw-bold mb-2">General</div>
+
+<div id="ca-container" class="p-3"></div>
+<div id="zonaAgregarAbajo" class="zona-agregar zona-agregar-abajo d-none">
+    <button class="btn btn-success" onclick="iniciarSubida()">
+        Subir imagen
+    </button>
+</div>
+
+
+
+<div class="modal fade" id="modalPassword">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header flex-column align-items-stretch text-center">
+                <div class="d-flex justify-content-end">
+                    <button class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <h5 id="tituloModalPassword" class="w-100 text-center mb-0">
+                    Ingrese Contraseña
+                </h5>
+            </div>
+            <div class="modal-body text-center">
+                <img id="previewImagenPassword" class="preview-imagen-password d-none">
+                <div id="previewImagenesPassword" class="preview-imagenes-password d-none"></div>
+                <input id="inputPassword" type="password" class="form-control text-center mb-2" placeholder="Contraseña"
+                    inputmode="numeric">
+                <div id="passwordError" class="text-danger d-none">
+                    Contraseña incorrecta
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button class="btn btn-primary" onclick="validarPassword()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalSubidaExito">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center fw-bold">
+                💾 <span id="textoModalSubidaExito">Imagen Cargada Exitosamente</span>
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button class="btn btn-success" data-bs-dismiss="modal">
+                    Aceptar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalEliminar">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center" id="mensajeModalEliminar">¿Desea Eliminar definitivamente?</div>
+            <div class="modal-footer justify-content-center">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button id="btnConfirmarEliminar" class="btn btn-danger">Eliminar</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalExito">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center text-success fw-bold">
+                <i class="bi bi-check-circle-fill"></i> Imagen Eliminada Exitosamente
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button class="btn btn-success" data-bs-dismiss="modal">
+                    Aceptar
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalCargando" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center p-4" style="border-radius:16px;">
+            <div class="spinner-border text-primary mb-3"></div>
+            <h6 class="fw-bold">Cargando imagen...</h6>
+            <small>Por favor espera</small>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalEnviandoDrive" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content text-center p-4" style="border-radius:16px;">
+            <div class="spinner-border text-success mb-3"></div>
+            <h6 class="fw-bold">📤 Enviando a Drive...</h6>
+            <small>Por favor espera</small>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="modalEstado" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border-radius: 16px; border: none; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+            <div class="modal-body text-center p-2">
+                <div id="iconoEstado" class="mb-3" style="font-size: 3rem;">
+                </div>
+                <h5 id="tituloEstado" class="mb-3 fw-bold">
+                </h5>
+                <p id="mensajeEstado" class="text-muted">
+                </p>
+                <div class="mt-4">
+                    <button id="btnCerrarEstado" class="btn btn-primary px-4" data-bs-dismiss="modal">
+                        Aceptar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<footer class="footer-custom">
+    <img src="https://i.ibb.co/zTKhfGn2/fott.png" alt="Logo izquierdo" class="footer-logo left">
+    <img src="https://i.ibb.co/zTKhfGn2/fott.png" alt="Logo derecho" class="footer-logo right">
+</footer>
+
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<script type="module">
+
+
+    document.addEventListener('keydown', (e) => {
+        const t = e.target;
+
+        if (!t.classList.contains('nombre-textarea')) return;
+
+        const pos = t.selectionStart;
+        const value = t.value;
+
+
+        if (e.key === 'Backspace' && pos > 0) {
+            const charAntes = value[pos - 1];
+            if (charAntes === '(' || charAntes === ')') {
+                e.preventDefault();
+            }
+        }
+
+
+        if (e.key === 'Delete' && pos < value.length) {
+            const charDespues = value[pos];
+            if (charDespues === '(' || charDespues === ')') {
+                e.preventDefault();
+            }
+        }
+    });
+
+    document.addEventListener('input', (e) => {
+        const t = e.target;
+        if (!t.classList.contains('nombre-textarea')) return;
+
+        let val = t.value.toUpperCase();
+        const cursor = t.selectionStart;
+
+        val = val.replace(/\(([^)]*)\)/g, (todo, contenido, offset) => {
+
+            const inicio = offset;
+            const fin = offset + todo.length;
+
+
+            if (cursor > inicio && cursor < fin) {
+                return todo;
+            }
+
+
+            let limpio = contenido.trim().replace(/\s+/g, '\u00A0');
+            return `(\u00A0${limpio}\u00A0)`;
+        });
+
+        t.value = val;
+        t.setSelectionRange(cursor, cursor);
+        autoAjustarTextarea(t);
+    });
+
+
+
+
+
+    function mostrarModalEstado(titulo, mensaje, icono) {
+        document.getElementById('tituloEstado').innerText = titulo;
+        document.getElementById('mensajeEstado').innerText = mensaje;
+        document.getElementById('iconoEstado').innerHTML = icono;
+
+
+        const btn = document.getElementById('btnCerrarEstado');
+        if (titulo.includes('ACTIVADA')) {
+            btn.className = 'btn btn-warning px-4';
+        } else if (titulo.includes('BLOQUEADA')) {
+            btn.className = 'btn btn-danger px-4';
+        } else {
+            btn.className = 'btn btn-primary px-4';
+        }
+
+        const modalEstado = new bootstrap.Modal(document.getElementById('modalEstado'));
+        modalEstado.show();
+    }
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm'; //nacho
+
+
+    const ADMIN_KEY_HASH = 239858;
+
+    const PASSWORD_EDICION_LIBRE = 'OTk=';
+
+    let edicionLibre = false;
+    if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+    }
+    const supabase = createClient(
+        'https://kdxtwqsbxtxagrbbmshs.supabase.co',
+        'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtkeHR3cXNieHR4YWdyYmJtc2hzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjY0OTg2MjAsImV4cCI6MjA4MjA3NDYyMH0.BK4GcjrFci46nVpqVKxazLxB4x_-RTzU-vicKcl0P8I'
+    );
+
+    const CLOUD_NAME = 'dac4kiv6g'; // Cloudinary Nacho
+    const CLOUD_PRESET = 'carros_nacho';
+
+    // 🔹 Elimina de la base de datos cualquier tarjeta que ya no tenga
+    //    NINGUNA imagen (ni principal ni 3D). Se ejecuta cada vez que
+    //    se trae data fresca de Supabase, para que nunca quede una
+    //    tarjeta fantasma en blanco.
+    async function limpiarTarjetasVacias(data) {
+        if (!Array.isArray(data)) return data;
+
+        const vacias = data.filter(item => !item.imagen && !item.imagen2d);
+        if (vacias.length === 0) return data;
+
+        const idsVacias = vacias.map(item => item.id);
+
+        const { error } = await supabase
+            .from('ca')
+            .delete()
+            .in('id', idsVacias);
+
+        if (error) {
+            console.error('Error limpiando tarjetas vacías:', error);
+            return data;
+        }
+
+        idsCarrusel = idsCarrusel.filter(id => !idsVacias.includes(id));
+
+        return data.filter(item => !idsVacias.includes(item.id));
+    }
+    function ajustarAlturaBarraSuperior() {
+        const barra = document.getElementById('barraSuperior');
+        if (!barra) return;
+        document.documentElement.style.setProperty('--barra-height', barra.offsetHeight + 'px');
+    }
+
+    function ajustarAlturaBarraVistas() {
+        const barra = document.querySelector('.barra-vistas');
+        if (!barra) return;
+        document.documentElement.style.setProperty('--barra-vistas-height', barra.offsetHeight + 'px');
+    }
+    const caContainer = document.getElementById('ca-container');
+    const zonaBuscar = document.getElementById('zonaBuscar');
+    const zonaAgregar = document.getElementById('zonaAgregar');
+    const btnAgregarExistentes = document.getElementById('btnAgregarExistentes');
+    const btnMoverCategoria = document.getElementById('btnMoverCategoria');
+    const inputBuscar = document.getElementById('inputBuscar');
+    const inputPassword = document.getElementById('inputPassword');
+    const passwordError = document.getElementById('passwordError');
+    const checkMantenerVista = document.getElementById('checkMantenerVista');
+    const indicadorVistaFijada = document.getElementById('indicadorVistaFijada');
+
+    function aplicarVistaFijadaTitulo() {
+        if (!indicadorVistaFijada) return;
+        indicadorVistaFijada.classList.remove('d-none');
+    }
+
+    function restaurarTituloRealFijarVista() {
+        if (!indicadorVistaFijada) return;
+        indicadorVistaFijada.classList.add('d-none');
+    }
+
+    if (checkMantenerVista) {
+        checkMantenerVista.checked = localStorage.getItem('mantenerVista') === '1';
+        if (checkMantenerVista.checked) aplicarVistaFijadaTitulo();
+
+        checkMantenerVista.addEventListener('change', () => {
+            localStorage.setItem('mantenerVista', checkMantenerVista.checked ? '1' : '0');
+
+            if (checkMantenerVista.checked) {
+                aplicarVistaFijadaTitulo();
+            } else {
+                restaurarTituloRealFijarVista();
+            }
+
+            // Cierra el menú Config al marcar/desmarcar el check
+            const btnConfigMenu = document.getElementById('btnConfig');
+            if (btnConfigMenu && window.bootstrap?.Dropdown) {
+                bootstrap.Dropdown.getOrCreateInstance(btnConfigMenu).hide();
+            }
+        });
+    }
+    inputBuscar.addEventListener('keydown', e => { if (e.key === 'Enter') buscarCA(); });
+    inputPassword.addEventListener('keydown', e => { if (e.key === 'Enter') validarPassword(); });
+    // 🔹 Mete el botón "Atrás" DENTRO de la barra fija de vistas, pegado
+    // debajo del botón "Página principal", para que nunca flote suelto
+    // ni se monte sobre el título o el buscador
+    const contenedorBotonAtrasFijo = document.getElementById('contenedorBotonAtras');
+    const barraVistasFija = document.querySelector('.barra-vistas');
+    if (barraVistasFija && contenedorBotonAtrasFijo) {
+        barraVistasFija.appendChild(contenedorBotonAtrasFijo);
+    }
+
+    let accionProtegida = null;
+    let idEliminar = null;
+    let tipoEliminarPendiente = 'principal';
+
+    function actualizarTextoModalEliminar() {
+        const el = document.getElementById('mensajeModalEliminar');
+        if (!el) return;
+        if (tipoEliminarPendiente === '3d') {
+            el.textContent = '¿Desea eliminar la vista 3D? El resto de la tarjeta se conserva.';
+        } else if (tipoEliminarPendiente === 'tarjeta') {
+            el.textContent = '¿Desea eliminar este carro POR COMPLETO? Esta acción no se puede deshacer.';
+        } else {
+            el.textContent = '¿Desea eliminar definitivamente esta imagen?';
+        }
+    }
+    let enVistaGeneral = false;
+    let enBusqueda = false;
+    let terminoBusqueda = '';
+    let tipoBusquedaActiva = '';
+    let busquedaTextoLensActiva = false;
+    let enSoloImagen = false;
+    let idImagenUnica = null;
+    let mapaIndices = {};
+    let textareaEditando = null;
+    let valorOriginalTextarea = '';
+    let cacheCA = [];
+    let historialVistas = [];
+    let restaurandoVista = false; // 👈 NUEVO
+    let vistaActual = null;
+    let enCategoria = false;
+    let categoriaActiva = '';
+    let idsCarrusel = [];
+    let enSeleccionCategoria = false;
+    let modoMoverCategoria = false;
+    // Estado para el sistema de arrastre
+    let dragState = {
+        isDragging: false,
+        sourceElement: null,
+        dragGhost: null,
+        startX: 0,
+        startY: 0,
+        offsetX: 0,
+        offsetY: 0,
+        longPressTimer: null,
+        isLongPress: false,
+        hasMoved: false,
+        currentTarget: null
+    };
+
+    let CATEGORIAS_CA = [
+        { valor: 'repetidos', nombre: 'Repetidos' },
+        { valor: 'peliculas', nombre: 'Peliculas' },
+        { valor: 'camionetas', nombre: 'Camionetas' },
+        { valor: 'aeronaves', nombre: 'Aeronaves' },
+        { valor: 'yates', nombre: 'Yates' },
+        { valor: 'camiones', nombre: 'Camiones' },
+        { valor: 'treasure-hunt', nombre: 'Treasure Hunt' }
+    ];
+
+    // LENS_CAMERA_START
+    let lensStream = null;
+    let lensCapturedBlob = null;
+    let lensPreviewUrl = '';
+    let lensResultadoFotoUrl = '';
+    let lensOcrTimer = null;
+    let lensOcrActivo = false;
+    let lensUltimoTexto = '';
+    let lensDetectoAlgunaVez = false;
+    let lensAutoBuscarTimer = null;
+    let lensTextoCandidato = '';
+    let lensTextoRepeticiones = 0;
+    let lensUltimaBusquedaTexto = '';
+    let lensTextoPendiente = '';
+    let lensSelectorListo = false;
+    let lensModo = 'texto';
+    let lensFlashDisponible = false;
+    let lensFlashActivo = false;
+    let lensFlashRevisando = false;
+    const lensRoiImagen = { x: 0.04, y: 0.28, w: 0.92, h: 0.40 };
+    const lensRoiTexto = { x: 0.10, y: 0.23, w: 0.80, h: 0.50 };
+    let lensRoi = { ...lensRoiTexto };
+    let lensCatalogoPromesa = null;
+    let lensOcrWorkerPromesa = null;
+    let lensOcrUsarWorker = true;
+    let lensPausado = false;
+    let lensCapturaActiva = false;
+
+
+    function elLens(id) {
+        return document.getElementById(id);
+    }
+
+    function setEstadoLens(texto, tipo = '') {
+        const estado = elLens('estadoLens');
+        if (!estado) return;
+        estado.textContent = texto;
+        estado.dataset.tipo = tipo;
+    }
+
+    function setTextoLens(texto) {
+        const salida = elLens('textoLens');
+        if (!salida) return;
+        if (!texto) {
+            salida.classList.add('d-none');
+            salida.classList.remove('texto-detectado');
+            salida.textContent = '';
+            return;
+        }
+        salida.classList.remove('d-none');
+        salida.textContent = texto;
+    }
+
+    function setTextoLensPersistente(texto) {
+        const salida = elLens('textoLensPersistente');
+        if (!salida) return;
+        if (!texto) {
+            salida.classList.add('d-none');
+            salida.textContent = '';
+            return;
+        }
+        salida.classList.remove('d-none');
+        salida.textContent = texto;
+    }
+
+    function limitarLensRoi(roi) {
+        const minW = 0.22;
+        const minH = 0.16;
+        const w = Math.min(0.94, Math.max(minW, roi.w));
+        const h = Math.min(0.9, Math.max(minH, roi.h));
+        return {
+            x: Math.min(0.98 - w, Math.max(0.02, roi.x)),
+            y: Math.min(0.96 - h, Math.max(0.02, roi.y)),
+            w,
+            h
+        };
+    }
+
+    function aplicarLensRoi() {
+        const frame = elLens('lensScanFrame');
+        if (!frame) return;
+        lensRoi = limitarLensRoi(lensRoi);
+        frame.style.left = `${lensRoi.x * 100}%`;
+        frame.style.top = `${lensRoi.y * 100}%`;
+        frame.style.width = `${lensRoi.w * 100}%`;
+        frame.style.height = `${lensRoi.h * 100}%`;
+    }
+
+    function actualizarModoLensUI() {
+        lensModo = 'texto';
+        const btnTexto = elLens('btnLensModoTexto');
+        const frame = elLens('lensScanFrame');
+
+        btnTexto?.classList.add('activo');
+        btnTexto?.setAttribute('aria-pressed', 'true');
+        frame?.classList.remove('d-none');
+        if (frame) frame.dataset.modo = 'texto';
+    }
+
+    function actualizarBotonEnviarTextoLens() {
+        const btn = elLens('btnLensModoTexto');
+        if (!btn) return;
+        if (lensTextoPendiente) {
+            btn.classList.remove('d-none');
+        } else {
+            btn.classList.add('d-none');
+        }
+    }
+
+    function setTextoPendienteLens(texto) {
+        lensTextoPendiente = texto || '';
+        actualizarBotonEnviarTextoLens();
+    }
+
+    function resetTextoLensInterno() {
+        lensUltimoTexto = '';
+        lensDetectoAlgunaVez = false;
+        lensTextoCandidato = '';
+        lensTextoRepeticiones = 0;
+        lensUltimaBusquedaTexto = '';
+        setTextoPendienteLens('');
+        setTextoLens('');
+    }
+
+    function cambiarModoLens() {
+        lensModo = 'texto';
+        lensRoi = { ...lensRoiTexto };
+        lensCapturedBlob = null;
+        lensPausado = false;
+        resetTextoLensInterno();
+        const preview = elLens('previewLens');
+        const video = elLens('videoLens');
+        if (preview) preview.classList.add('d-none');
+        if (video) video.classList.remove('d-none');
+        aplicarLensRoi();
+        actualizarModoLensUI();
+        prepararCatalogoLens().catch(() => null);
+        prepararOcrLens().catch(() => null);
+        setEstadoLens('Modo texto: enfoca el nombre dentro del recuadro.', 'cargando');
+        iniciarEscaneoTextoLens();
+    }
+
+    function iniciarSelectorLens() {
+        const frame = elLens('lensScanFrame');
+        const viewer = frame?.closest('.lens-viewer');
+        if (!frame || !viewer || lensSelectorListo) return;
+        lensSelectorListo = true;
+        aplicarLensRoi();
+
+        frame.addEventListener('pointerdown', event => {
+            event.preventDefault();
+            const rect = viewer.getBoundingClientRect();
+            const modo = event.target.classList.contains('lens-resize-handle') ? 'resize' : 'move';
+            const inicioX = event.clientX;
+            const inicioY = event.clientY;
+            const inicio = { ...lensRoi };
+
+            const mover = ev => {
+                const dx = (ev.clientX - inicioX) / rect.width;
+                const dy = (ev.clientY - inicioY) / rect.height;
+                if (modo === 'resize') {
+                    lensRoi = limitarLensRoi({ ...inicio, w: inicio.w + dx, h: inicio.h + dy });
+                } else {
+                    lensRoi = limitarLensRoi({ ...inicio, x: inicio.x + dx, y: inicio.y + dy });
+                }
+                aplicarLensRoi();
+            };
+
+            const soltar = () => {
+                window.removeEventListener('pointermove', mover);
+                window.removeEventListener('pointerup', soltar);
+            };
+
+            window.addEventListener('pointermove', mover, { passive: false });
+            window.addEventListener('pointerup', soltar, { once: true });
+        });
+    }
+
+    function normalizarLensTexto(texto) {
+        return (texto || '')
+            .toString()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .replace(/[^a-z0-9\s-]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    function limpiarTextoDetectadoLens(texto) {
+        const palabrasIgnoradas = new Set(['buscar', 'camara', 'camera', 'lens', 'foto']);
+        const limpio = normalizarLensTexto(texto)
+            .split(' ')
+            .filter(palabra => !palabrasIgnoradas.has(palabra))
+            .filter(palabra => palabra.length >= 2)
+            .slice(0, 8)
+            .join(' ');
+        return limpio;
+    }
+
+    function distanciaLensLimitada(a, b, limite = 1) {
+        if (!a || !b || Math.abs(a.length - b.length) > limite) return limite + 1;
+        let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+        for (let i = 1; i <= a.length; i++) {
+            const curr = [i];
+            let minimoFila = curr[0];
+            for (let j = 1; j <= b.length; j++) {
+                const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+                const valor = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + costo);
+                curr[j] = valor;
+                if (valor < minimoFila) minimoFila = valor;
+            }
+            if (minimoFila > limite) return limite + 1;
+            prev = curr;
+        }
+        return prev[b.length];
+    }
+
+    function palabraLensCoincideBase(palabra, base, tokensBase) {
+        if (!palabra) return false;
+        if (tokensBase.includes(palabra)) return true;
+        if (palabra.length <= 4) return false;
+        if (base.includes(palabra)) return true;
+        return tokensBase.some(token =>
+            token.length >= 5 &&
+            Math.abs(token.length - palabra.length) <= 1 &&
+            distanciaLensLimitada(palabra, token, 1) <= 1
+        );
+    }
+
+    function puntuarTextoLensContraCatalogo(texto, ca) {
+        const palabras = normalizarLensTexto(texto).split(' ').filter(palabra => palabra.length >= 3);
+        const base = textoCatalogoLens(ca);
+        const tokensBase = base.split(' ').filter(Boolean);
+        const coincidencias = palabras.filter(palabra => palabraLensCoincideBase(palabra, base, tokensBase));
+        const exacto = base.includes(normalizarLensTexto(texto));
+        return {
+            exacto,
+            coincidencias: coincidencias.length,
+            score: (exacto ? 100 : 0) + coincidencias.reduce((total, palabra) => total + palabra.length + 4, 0)
+        };
+    }
+
+    function textoLensTieneCalidad(texto, confianza = 0) {
+        const palabras = normalizarLensTexto(texto).split(' ').filter(Boolean);
+        const totalCaracteres = palabras.join('').length;
+        const tienePalabraFuerte = palabras.some(palabra => palabra.length >= 3);
+        const sonSoloTrozosCortos = palabras.length > 1 && palabras.every(palabra => palabra.length <= 2);
+        const pareceRuido = /^[a-z]{1,2}( [a-z]{1,2})+$/.test(palabras.join(' '));
+
+        if (!palabras.length || totalCaracteres < 3) return false;
+        if (!tienePalabraFuerte || sonSoloTrozosCortos || pareceRuido) return false;
+        return confianza >= 42;
+    }
+
+    function textoLensCoincideCatalogo(texto) {
+        const limpio = normalizarLensTexto(texto);
+        const palabras = limpio.split(' ').filter(palabra => palabra.length >= 3);
+        if (!limpio || !cacheCA.length || !palabras.length) return false;
+
+        return cacheCA.filter(ca => !esSoloVisibleEnOtros(ca.categoria)).some(ca => {
+            const puntaje = puntuarTextoLensContraCatalogo(limpio, ca);
+            if (puntaje.exacto) return true;
+            return palabras.length >= 2 ? puntaje.coincidencias >= 2 : puntaje.coincidencias >= 1;
+        });
+    }
+
+    function textoLensConfirmado(texto, confianza = 0) {
+        if (!textoLensTieneCalidad(texto, confianza)) {
+            lensTextoCandidato = '';
+            lensTextoRepeticiones = 0;
+            return false;
+        }
+
+        if (textoLensCoincideCatalogo(texto) || confianza >= 82) {
+            lensTextoCandidato = texto;
+            lensTextoRepeticiones = 2;
+            return true;
+        }
+
+        const esMismoTexto = lensTextoCandidato && (
+            texto === lensTextoCandidato ||
+            texto.includes(lensTextoCandidato) ||
+            lensTextoCandidato.includes(texto)
+        );
+
+        if (esMismoTexto) {
+            lensTextoRepeticiones += 1;
+        } else {
+            lensTextoCandidato = texto;
+            lensTextoRepeticiones = 1;
+        }
+
+        return lensTextoRepeticiones >= 2;
+    }
+
+    function textoCatalogoLens(ca) {
+        const categorias = typeof nombresCategorias === 'function'
+            ? nombresCategorias(ca.categoria).map(item => item.nombre).join(' ')
+            : '';
+        return normalizarLensTexto([ca.id, ca.nombre, categorias].filter(Boolean).join(' '));
+    } function tokenBuscableNombreLens(token) {
+        const ruidoEmpaque = new Set(['hot', 'wheels', 'mattel', 'roadsters', 'roadster', 'series', 'serie', 'cars', 'carros', 'hw']);
+        if (!token || ruidoEmpaque.has(token)) return false;
+        return token.length >= 2;
+    }
+
+    function tokenOcrCoincideNombreLens(palabra, tokensNombre) {
+        if (!palabra) return '';
+        if (tokensNombre.includes(palabra)) return palabra;
+        if (palabra.length <= 4) return '';
+        return tokensNombre.find(token =>
+            token.length >= 5 &&
+            Math.abs(token.length - palabra.length) <= 1 &&
+            distanciaLensLimitada(palabra, token, 1) <= 1
+        ) || '';
+    }
+
+    function extraerTerminoManualDesdeOcrLens(texto, catalogo) {
+        const limpio = limpiarTextoDetectadoLens(texto);
+        const palabras = limpio.split(' ').filter(Boolean);
+        if (!palabras.length || !catalogo?.length) return limpio;
+
+        let mejor = { score: 0, tokens: [] };
+        const guardarSiMejor = (tokens, score) => {
+            const caracteres = tokens.join('').length;
+            if (!tokens.length || caracteres < 5) return;
+            if (score > mejor.score || (score === mejor.score && caracteres > mejor.tokens.join('').length)) {
+                mejor = { score, tokens: [...tokens] };
+            }
+        };
+
+        catalogo.filter(ca => !esSoloVisibleEnOtros(ca.categoria)).forEach(ca => {
+            const tokensNombre = normalizarLensTexto(ca.nombre || '')
+                .split(' ')
+                .filter(tokenBuscableNombreLens);
+            if (!tokensNombre.length) return;
+
+            let actuales = [];
+            let scoreActual = 0;
+            palabras.forEach(palabra => {
+                const tokenNombre = tokenOcrCoincideNombreLens(palabra, tokensNombre);
+                if (tokenNombre) {
+                    actuales.push(tokenNombre);
+                    scoreActual += tokenNombre.length + (tokenNombre === palabra ? 4 : 2);
+                    return;
+                }
+                guardarSiMejor(actuales, scoreActual);
+                actuales = [];
+                scoreActual = 0;
+            });
+            guardarSiMejor(actuales, scoreActual);
+        });
+
+        return mejor.score >= 8 ? mejor.tokens.join(' ') : limpio;
+    }
+
+
+    async function obtenerCatalogoLens() {
+        if (cacheCA.length > 0) return cacheCA;
+        const { data } = await supabase.from('ca').select('*').order('id', { ascending: true });
+        cacheCA = await limpiarTarjetasVacias(data || []);
+        actualizarMapaIndices(cacheCA);
+        return cacheCA;
+    }
+
+    function prepararCatalogoLens() {
+        if (cacheCA.length > 0) return Promise.resolve(cacheCA);
+        if (!lensCatalogoPromesa) {
+            lensCatalogoPromesa = obtenerCatalogoLens().catch(error => {
+                lensCatalogoPromesa = null;
+                throw error;
+            });
+        }
+        return lensCatalogoPromesa;
+    }
+
+    function prepararVistaLens(termino = 'lens') {
+        salirModoMoverSiNecesario();
+        if (!enBusqueda && !enSoloImagen) {
+            historialVistas.push({
+                tipo: enVistaGeneral ? 'general' : (enCategoria ? 'categoria' : 'principal'),
+                categoria: categoriaActiva,
+                scrollPos: window.scrollY
+            });
+        }
+
+        enVistaGeneral = false;
+        enBusqueda = true;
+        terminoBusqueda = termino;
+        tipoBusquedaActiva = 'lens';
+        enSoloImagen = false;
+        enCategoria = false;
+        categoriaActiva = '';
+        enSeleccionCategoria = false;
+        actualizarBotonesCategoria();
+
+        const btnExcel = document.getElementById('btnDescargarExcel');
+        if (btnExcel) btnExcel.style.display = 'none';
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+
+        const contenedorAtras = document.getElementById('contenedorBotonAtras');
+        if (contenedorAtras) contenedorAtras.style.display = 'block';
+        zonaAgregar.classList.add('d-none');
+        zonaBuscar.classList.remove('d-none');
+        mostrarBotonSubirAbajo(false);
+    }
+
+    function insertarFotoOriginalLens(url) {
+        if (!url) return;
+        const bloque = document.createElement('div');
+        bloque.className = 'lens-original-captura';
+        bloque.innerHTML = `<div class="lens-original-titulo">Foto tomada</div><img src="${url}" alt="Foto tomada para Lens">`;
+        caContainer.prepend(bloque);
+    }
+
+    function prepararFotoOriginalLens() {
+        if (!lensCapturedBlob) return '';
+        if (lensResultadoFotoUrl) URL.revokeObjectURL(lensResultadoFotoUrl);
+        lensResultadoFotoUrl = URL.createObjectURL(lensCapturedBlob);
+        return lensResultadoFotoUrl;
+    }
+
+    function mostrarResultadosLens(resultados, mensaje, termino = 'lens', fotoOriginalUrl = '') {
+        prepararVistaLens(termino);
+        const resultadoTexto = document.getElementById('resultadoBusqueda');
+        resultadoTexto.classList.remove('forzar-oculto');
+        resultadoTexto.style.display = 'block';
+        resultadoTexto.textContent = mensaje;
+
+        if (!resultados.length) {
+            caContainer.classList.remove('vista-general');
+            caContainer.innerHTML = `
+        <div class="busqueda-vacia-contenedor">
+            <div class="busqueda-vacia-tarjeta">
+                <img src="https://i.ibb.co/ZzzJKDTv/h2.png">
+                <h4>No se encontraron resultados</h4>
+                <p>Intenta otra foto o apunta mejor al nombre.</p>
+            </div>
+        </div>
+    `;
+            insertarFotoOriginalLens(fotoOriginalUrl);
+            actualizarContador(0);
+            cerrarLensCamara();
+            return;
+        }
+
+        renderCA(resultados, false);
+        insertarFotoOriginalLens(fotoOriginalUrl);
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        cerrarLensCamara();
+    }
+
+    async function buscarLensPorTexto(texto) {
+        const catalogo = await prepararCatalogoLens().catch(() => []);
+        const termino = extraerTerminoManualDesdeOcrLens(texto, catalogo);
+        if (!termino) return false;
+
+        inputBuscar.value = termino;
+        setTextoLensPersistente(`Texto confirmado: ${termino}`);
+        setEstadoLens('Texto confirmado. Buscando igual que busqueda manual...', 'ok');
+
+        if (typeof window.buscarCA === 'function') {
+            busquedaTextoLensActiva = true;
+            try {
+                await window.buscarCA();
+            } finally {
+                busquedaTextoLensActiva = false;
+                cerrarLensCamara();
+            }
+            return true;
+        }
+
+        setEstadoLens('Busqueda manual no disponible todavia.', 'error');
+        return false;
+    }
+    async function abrirLensCamara() {
+        const panel = elLens('panelLens');
+        const video = elLens('videoLens');
+        const preview = elLens('previewLens');
+        if (!panel || !video) return;
+
+        const resultadoTextoLensPrevio = document.getElementById('resultadoBusqueda');
+        if (resultadoTextoLensPrevio) {
+            resultadoTextoLensPrevio.style.display = 'none';
+            resultadoTextoLensPrevio.classList.add('forzar-oculto');
+        }
+
+        panel.classList.remove('d-none');
+        video.classList.remove('d-none');
+        if (preview) preview.classList.add('d-none');
+        document.body.classList.add('lens-camara-activa');
+        document.documentElement.classList.add('lens-camara-activa');
+        lensCapturedBlob = null;
+        lensModo = 'texto';
+        lensRoi = { ...lensRoiTexto };
+        lensPausado = false;
+        lensCapturaActiva = false;
+        elLens('btnCapturarLens')?.classList.remove('d-none');
+        resetTextoLensInterno();
+        setTextoLensPersistente('');
+        detenerEscaneoTextoLens();
+
+        const lensOverlayPausaInicio = elLens('lensPausaOverlay');
+        if (lensOverlayPausaInicio) lensOverlayPausaInicio.classList.add('d-none');
+        actualizarModoLensUI();
+        aplicarLensRoi();
+        iniciarSelectorLens();
+        setEstadoLens('Abriendo camara para texto...', 'cargando');
+        mostrarBotonFlashPendienteLens();
+        prepararCatalogoLens().catch(() => null);
+        prepararOcrLens().catch(() => null);
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            lensFlashRevisando = false;
+            actualizarBotonFlashLens();
+            setEstadoLens('Tu navegador no permite abrir camara aqui. Usa HTTPS o localhost.', 'error');
+            return;
+        }
+
+        try {
+            if (!lensStream) {
+                lensStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+            }
+            video.srcObject = lensStream;
+            await video.play();
+            detectarFlashLens();
+            actualizarModoLensUI();
+            setEstadoLens('Cámara lista. Presiona Capturar para buscar.', 'ok');
+        } catch (error) {
+            console.error('No se pudo abrir Lens:', error);
+            lensFlashRevisando = false;
+            actualizarBotonFlashLens();
+            setEstadoLens('No pude abrir la camara. Revisa permisos del navegador.', 'error');
+        }
+    }
+
+    function cerrarLensCamara() {
+        lensCapturaActiva = false;
+        detenerEscaneoTextoLens();
+        if (lensStream) {
+            lensStream.getTracks().forEach(track => track.stop());
+            lensStream = null;
+        }
+        if (lensPreviewUrl) {
+            URL.revokeObjectURL(lensPreviewUrl);
+            lensPreviewUrl = '';
+        }
+        const video = elLens('videoLens');
+        const preview = elLens('previewLens');
+        const panel = elLens('panelLens');
+        if (video) video.srcObject = null;
+        if (preview) preview.classList.add('d-none');
+        if (panel) panel.classList.add('d-none');
+        document.body.classList.remove('lens-camara-activa');
+        document.documentElement.classList.remove('lens-camara-activa');
+        lensCapturedBlob = null;
+        lensUltimoTexto = '';
+        lensTextoCandidato = '';
+        lensTextoRepeticiones = 0;
+        lensUltimaBusquedaTexto = '';
+        setTextoPendienteLens('');
+        setTextoLens('');
+        setTextoLensPersistente('');
+        lensFlashActivo = false;
+        lensFlashDisponible = false;
+        lensFlashRevisando = false;
+        actualizarBotonFlashLens();
+    }
+
+    function mostrarBotonFlashPendienteLens() {
+        lensFlashActivo = false;
+        lensFlashDisponible = false;
+        lensFlashRevisando = true;
+        actualizarBotonFlashLens();
+    }
+
+    function actualizarBotonFlashLens() {
+        const btn = elLens('btnFlashLens');
+        if (!btn) return;
+        if (lensFlashRevisando) {
+            btn.classList.remove('d-none');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="bi bi-lightning-charge-fill"></i> Luz';
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-warning');
+            return;
+        }
+        if (!lensFlashDisponible) {
+            btn.classList.add('d-none');
+            btn.disabled = true;
+            return;
+        }
+        btn.classList.remove('d-none');
+        btn.disabled = false;
+        if (lensFlashActivo) {
+            btn.innerHTML = '<i class="bi bi-lightning-charge-fill"></i> Luz ON';
+            btn.classList.remove('btn-warning');
+            btn.classList.add('btn-success');
+        } else {
+            btn.innerHTML = '<i class="bi bi-lightning-charge-fill"></i>  Luz OFF';
+            btn.classList.remove('btn-success');
+            btn.classList.add('btn-warning');
+        }
+    }
+
+    function detectarFlashLens() {
+        lensFlashDisponible = false;
+        lensFlashRevisando = false;
+        if (!lensStream) {
+            actualizarBotonFlashLens();
+            return;
+        }
+        const track = lensStream.getVideoTracks()[0];
+        if (!track || typeof track.getCapabilities !== 'function') {
+            actualizarBotonFlashLens();
+            return;
+        }
+        try {
+            const capacidades = track.getCapabilities();
+            lensFlashDisponible = !!capacidades.torch;
+        } catch (error) {
+            lensFlashDisponible = false;
+        }
+        actualizarBotonFlashLens();
+    }
+
+    async function toggleFlashLens() {
+        if (!lensStream || !lensFlashDisponible) return;
+        const track = lensStream.getVideoTracks()[0];
+        if (!track) return;
+        try {
+            const nuevoEstado = !lensFlashActivo;
+            await track.applyConstraints({ advanced: [{ torch: nuevoEstado }] });
+            lensFlashActivo = nuevoEstado;
+            actualizarBotonFlashLens();
+        } catch (error) {
+            console.warn('No se pudo controlar el flash:', error);
+            setEstadoLens('No se pudo activar el flash en este dispositivo.', 'error');
+        }
+    }
+    window.toggleFlashLens = toggleFlashLens;
+
+    function obtenerAreaVisibleLens(video) {
+        const contW = video.clientWidth || video.videoWidth;
+        const contH = video.clientHeight || video.videoHeight;
+        const escala = Math.max(contW / video.videoWidth, contH / video.videoHeight);
+        const visW = contW / escala;
+        const visH = contH / escala;
+        return {
+            offsetX: (video.videoWidth - visW) / 2,
+            offsetY: (video.videoHeight - visH) / 2,
+            visW,
+            visH
+        };
+    }
+
+    function capturarFrameLens() {
+        const video = elLens('videoLens');
+        const canvas = elLens('canvasLens');
+        if (!video || !canvas || !video.videoWidth) return Promise.resolve(null);
+
+        lensRoi = limitarLensRoi(lensRoi);
+        const areaVisible = obtenerAreaVisibleLens(video);
+        const sx = Math.round(areaVisible.offsetX + areaVisible.visW * lensRoi.x);
+        const sy = Math.round(areaVisible.offsetY + areaVisible.visH * lensRoi.y);
+        const sw = Math.round(areaVisible.visW * lensRoi.w);
+        const sh = Math.round(areaVisible.visH * lensRoi.h);
+        const maxWidth = 900;
+        const escala = Math.min(1, maxWidth / sw);
+        canvas.width = Math.max(1, Math.round(sw * escala));
+        canvas.height = Math.max(1, Math.round(sh * escala));
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+        return new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.92));
+    }
+
+    async function capturarLens() {
+        lensModo = 'texto';
+        setEstadoLens('Modo texto: enfoca el nombre dentro del recuadro.', 'cargando');
+        iniciarEscaneoTextoLens();
+    }
+    function prepararOcrLens() {
+        if (!window.Tesseract || !window.Tesseract.createWorker || !lensOcrUsarWorker) return Promise.resolve(null);
+        if (!lensOcrWorkerPromesa) {
+            lensOcrWorkerPromesa = Promise.resolve(window.Tesseract.createWorker('eng'))
+                .catch(error => {
+                    lensOcrUsarWorker = false;
+                    lensOcrWorkerPromesa = null;
+                    throw error;
+                });
+        }
+        return lensOcrWorkerPromesa;
+    }
+
+    async function reconocerTextoLens(canvas) {
+        const worker = await prepararOcrLens().catch(() => null);
+        if (worker && typeof worker.recognize === 'function') {
+            return worker.recognize(canvas);
+        }
+        return window.Tesseract.recognize(canvas, 'eng');
+    }
+
+    function iniciarEscaneoTextoLens() {
+        detenerEscaneoTextoLens();
+        if (!window.Tesseract) {
+            setEstadoLens('OCR no disponible en este navegador.', 'error');
+            return;
+        }
+        prepararOcrLens().catch(() => null);
+        lensOcrTimer = setInterval(escanearTextoLens, 700);
+        setTimeout(escanearTextoLens, 120);
+    }
+
+    function detenerEscaneoTextoLens() {
+        if (lensOcrTimer) clearInterval(lensOcrTimer);
+        if (lensAutoBuscarTimer) clearTimeout(lensAutoBuscarTimer);
+        lensOcrTimer = null;
+        lensAutoBuscarTimer = null;
+        lensOcrActivo = false;
+    }
+    async function escanearTextoLens() {
+        if (!lensCapturaActiva || lensModo !== 'texto' || lensPausado) return;
+        const video = elLens('videoLens');
+        const panel = elLens('panelLens');
+        if (lensOcrActivo || !video || !video.videoWidth || !panel || panel.classList.contains('d-none')) return;
+        lensOcrActivo = true;
+        const streamOCR = lensStream;
+
+        try {
+            const canvas = document.createElement('canvas');
+            const ancho = 280;
+            lensRoi = limitarLensRoi(lensRoi);
+            const areaVisible = obtenerAreaVisibleLens(video);
+            const recorteX = Math.round(areaVisible.offsetX + areaVisible.visW * lensRoi.x);
+            const recorteY = Math.round(areaVisible.offsetY + areaVisible.visH * lensRoi.y);
+            const recorteAncho = Math.round(areaVisible.visW * lensRoi.w);
+            const recorteAlto = Math.round(areaVisible.visH * lensRoi.h);
+            const escala = ancho / recorteAncho;
+            canvas.width = ancho;
+            canvas.height = Math.round(recorteAlto * escala);
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            ctx.drawImage(video, recorteX, recorteY, recorteAncho, recorteAlto, 0, 0, canvas.width, canvas.height);
+
+            const resultado = await reconocerTextoLens(canvas);
+            if (lensModo !== 'texto' || !lensStream || lensStream !== streamOCR || !panel || panel.classList.contains('d-none')) return;
+            const texto = limpiarTextoDetectadoLens(resultado?.data?.text || '');
+            const confianza = Number(resultado?.data?.confidence || 0);
+
+            if (!textoLensConfirmado(texto, confianza)) {
+                if (!lensUltimoTexto) {
+                    setTextoLens('');
+                    if (texto) {
+                        lensDetectoAlgunaVez = true;
+                    }
+                    if (lensDetectoAlgunaVez) {
+                        setEstadoLens('Escaneo activo, Buscando...', 'detectando');
+                    } else {
+                        setEstadoLens('Escaneo activo, Buscando...', 'cargando');
+                    }
+                }
+                return;
+            }
+            if (texto && texto !== lensUltimoTexto) {
+                lensUltimoTexto = texto;
+                const textoLimpioCatalogo = extraerTerminoManualDesdeOcrLens(texto, cacheCA);
+                setTextoPendienteLens(textoLimpioCatalogo);
+                inputBuscar.value = textoLimpioCatalogo;
+                setTextoLens(`Texto detectado: ${textoLimpioCatalogo}`);
+                elLens('textoLens')?.classList.add('texto-detectado');
+                setEstadoLens('', '');
+                pausarCamaraLens();
+            }
+        } catch (error) {
+            console.warn('OCR Lens no disponible:', error);
+        } finally {
+            lensOcrActivo = false;
+        }
+    }
+
+    async function enviarTextoLens() {
+        const texto = lensTextoPendiente || lensUltimoTexto || inputBuscar.value;
+        if (!texto) {
+            setEstadoLens('Primero enfoca un texto dentro del recuadro.', 'error');
+            return;
+        }
+        detenerEscaneoTextoLens();
+        setEstadoLens('Enviando texto...', 'cargando');
+        await buscarLensPorTexto(texto);
+    }
+    async function buscarLensVisual() {
+        lensModo = 'texto';
+        setEstadoLens('Busqueda por imagen desactivada. Usa Texto.', 'error');
+        iniciarEscaneoTextoLens();
+    }
+    function pausarCamaraLens() {
+        lensPausado = true;
+        lensCapturaActiva = false;
+        elLens('btnCapturarLens')?.classList.remove('d-none');
+        detenerEscaneoTextoLens();
+        if (lensStream) {
+            lensStream.getTracks().forEach(track => track.stop());
+            lensStream = null;
+        }
+        lensFlashActivo = false;
+        lensFlashDisponible = false;
+        lensFlashRevisando = false;
+        actualizarBotonFlashLens();
+        const video = elLens('videoLens');
+        if (video) video.srcObject = null;
+        const overlay = elLens('lensPausaOverlay');
+        if (overlay) overlay.classList.remove('d-none');
+        const frame = elLens('lensScanFrame');
+        if (frame) frame.classList.add('d-none');
+    }
+
+    async function reiniciarEscaneoLens() {
+        lensPausado = false;
+        lensCapturaActiva = false;
+        elLens('btnCapturarLens')?.classList.remove('d-none');
+        resetTextoLensInterno();
+        const overlay = elLens('lensPausaOverlay');
+        if (overlay) overlay.classList.add('d-none');
+
+        const frame = elLens('lensScanFrame');
+        if (frame) frame.classList.remove('d-none');
+
+        setEstadoLens('Abriendo camara...', 'cargando');
+        mostrarBotonFlashPendienteLens();
+
+        const video = elLens('videoLens');
+        try {
+            if (!lensStream) {
+                lensStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+            }
+            video.srcObject = lensStream;
+            await video.play();
+            detectarFlashLens();
+            setEstadoLens('CÃ¡mara lista. Presiona Capturar para buscar.', 'ok');
+        } catch (error) {
+            console.error('No se pudo reabrir Lens:', error);
+            lensFlashRevisando = false;
+            actualizarBotonFlashLens();
+            setEstadoLens('No pude abrir la camara. Revisa permisos del navegador.', 'error');
+        }
+    }
+    window.reiniciarEscaneoLens = reiniciarEscaneoLens;
+    window.reiniciarEscaneoLens = reiniciarEscaneoLens;
+    async function iniciarCapturaLens() {
+        if (!lensStream) {
+            lensPausado = false;
+            resetTextoLensInterno();
+
+            const overlay = elLens('lensPausaOverlay');
+            if (overlay) overlay.classList.add('d-none');
+            const frame = elLens('lensScanFrame');
+            if (frame) frame.classList.remove('d-none');
+
+            setEstadoLens('Abriendo camara...', 'cargando');
+            mostrarBotonFlashPendienteLens();
+
+            const video = elLens('videoLens');
+            try {
+                lensStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: { ideal: 'environment' },
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    },
+                    audio: false
+                });
+                video.srcObject = lensStream;
+                await video.play();
+                detectarFlashLens();
+            } catch (error) {
+                console.error('No se pudo reabrir Lens:', error);
+                lensFlashRevisando = false;
+                actualizarBotonFlashLens();
+                setEstadoLens('No pude abrir la camara. Revisa permisos del navegador.', 'error');
+                return;
+            }
+        }
+
+        lensCapturaActiva = true;
+        lensDetectoAlgunaVez = true;
+        elLens('btnCapturarLens')?.classList.add('d-none');
+        setEstadoLens('Escaneo activo, buscando...', 'detectando');
+        iniciarEscaneoTextoLens();
+    }
+    window.iniciarCapturaLens = iniciarCapturaLens;
+    window.abrirLensCamara = abrirLensCamara;
+    window.cerrarLensCamara = cerrarLensCamara;
+
+    // Apaga la camara si recargas, cierras la pestaña o sales/minimizas la pagina
+    window.addEventListener('pagehide', cerrarLensCamara);
+    window.addEventListener('beforeunload', cerrarLensCamara);
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) cerrarLensCamara();
+    });
+
+    function debeResetearVistaAlVolver() {
+        return !(localStorage.getItem('mantenerVista') === '1' || modoEdicion || edicionLibre);
+    }
+
+    function subirInicioPrincipal() {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+        requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: 'auto' }));
+        setTimeout(() => window.scrollTo({ top: 0, behavior: 'auto' }), 120);
+    }
+    function vistaActivaBotonesVista() {
+        if (enVistaGeneral) return 'general';
+        if (!enBusqueda && !enSoloImagen && !enCategoria && !enSeleccionCategoria) return 'principal';
+        return '';
+    }
+
+    function actualizarVisibilidadTitulo() {
+        const titulo = document.querySelector('#contenedorCabecera .titulo-fondo');
+        if (!titulo) return;
+        const enPrincipal = !enVistaGeneral && !enBusqueda && !enSoloImagen && !enCategoria && !enSeleccionCategoria;
+        titulo.style.display = enPrincipal ? '' : 'none';
+    }
+
+    function limpiarEstadoBotonesVista(vistaActiva = vistaActivaBotonesVista()) {
+        actualizarVisibilidadTitulo();
+        document.querySelectorAll('.btn-vista').forEach((btn) => {
+            btn.blur?.();
+            btn.classList.remove('active', 'activo', 'mostrando-general', 'btn-success', 'vista-activa');
+            btn.style.removeProperty('background');
+            btn.style.removeProperty('background-color');
+            btn.style.removeProperty('background-image');
+            btn.style.removeProperty('color');
+        });
+
+        const btnActivo = vistaActiva === 'general'
+            ? document.getElementById('btnVistaGeneral')
+            : vistaActiva === 'principal'
+                ? document.getElementById('btnPaginaPrincipal')
+                : null;
+        btnActivo?.classList.add('vista-activa');
+    }
+    limpiarEstadoBotonesVista('principal');
+    actualizarVisibilidadTitulo();
+
+    function limpiarRetornoAPrincipal() {
+        if (!debeResetearVistaAlVolver()) return;
+
+        const veniaDeVistaGeneral = enVistaGeneral || caContainer?.classList.contains('vista-general');
+        if (veniaDeVistaGeneral) enVistaGeneral = true;
+
+        Promise.resolve(window.irVistaPrincipal?.())
+            .finally(() => {
+                enVistaGeneral = false;
+                enBusqueda = false;
+                enSoloImagen = false;
+                enCategoria = false;
+                enSeleccionCategoria = false;
+                categoriaActiva = '';
+                terminoBusqueda = '';
+                caContainer?.classList.remove('vista-general');
+                zonaBuscar?.classList.remove('d-none');
+                zonaAgregar?.classList.remove('d-none');
+                document.getElementById('contenedorBotonAtras')?.style.setProperty('display', 'none');
+                subirInicioPrincipal();
+                limpiarEstadoBotonesVista('principal');
+            });
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && debeResetearVistaAlVolver()) {
+            sessionStorage.setItem('resetVistaPrincipalAlVolver', '1');
+        }
+        if (!document.hidden && sessionStorage.getItem('resetVistaPrincipalAlVolver') === '1') {
+            sessionStorage.removeItem('resetVistaPrincipalAlVolver');
+            limpiarRetornoAPrincipal();
+        }
+    });
+
+    window.addEventListener('pageshow', () => {
+        if (sessionStorage.getItem('resetVistaPrincipalAlVolver') === '1') {
+            sessionStorage.removeItem('resetVistaPrincipalAlVolver');
+            limpiarRetornoAPrincipal();
+        }
+    });
+
+    window.addEventListener('focus', () => {
+        if (sessionStorage.getItem('resetVistaPrincipalAlVolver') === '1') {
+            sessionStorage.removeItem('resetVistaPrincipalAlVolver');
+            limpiarRetornoAPrincipal();
+        }
+    });
+    // FIX_VISTA_GENERAL_VERDE_JS
+    window.addEventListener('focus', () => limpiarEstadoBotonesVista());
+    window.addEventListener('pageshow', () => limpiarEstadoBotonesVista());
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) limpiarEstadoBotonesVista();
+    });
+    document.addEventListener('pointerup', (event) => {
+        const botonVista = event.target.closest?.('.btn-vista');
+        if (botonVista) requestAnimationFrame(() => limpiarEstadoBotonesVista());
+    }, { passive: true });
+    window.capturarLens = capturarLens;
+    window.enviarTextoLens = enviarTextoLens;
+    window.cambiarModoLens = cambiarModoLens;
+    // LENS_CAMERA_END
+    const modalPassword = new bootstrap.Modal(document.getElementById('modalPassword'));
+    const modalEliminar = new bootstrap.Modal(document.getElementById('modalEliminar'));
+    const modalPromptModerno = new bootstrap.Modal(document.getElementById('modalPromptModerno'));
+    const modalConfirmModerno = new bootstrap.Modal(document.getElementById('modalConfirmModerno'));
+
+    function promptModerno(titulo, valorInicial = '', placeholder = '') {
+        return new Promise((resolve) => {
+            document.getElementById('tituloPromptModerno').textContent = titulo;
+            const input = document.getElementById('inputPromptModerno');
+            input.value = valorInicial;
+            input.placeholder = placeholder;
+            const btn = document.getElementById('btnConfirmarPromptModerno');
+
+            let resuelto = false;
+
+            btn.onclick = () => {
+                resuelto = true;
+                const val = input.value.trim();
+                btn.onclick = null;
+                input.onkeydown = null;
+                modalPromptModerno.hide();
+                resolve(val || null);
+            };
+            input.onkeydown = (e) => { if (e.key === 'Enter') btn.click(); };
+
+            document.getElementById('modalPromptModerno').addEventListener('hidden.bs.modal', function onHide() {
+                this.removeEventListener('hidden.bs.modal', onHide);
+                if (!resuelto) resolve(null);
+            }, { once: true });
+
+            modalPromptModerno.show();
+            setTimeout(() => input.focus(), 300);
+        });
+    }
+    function confirmModerno(titulo, mensaje, permitirHtml = false) {
+        return new Promise((resolve) => {
+            document.getElementById('tituloConfirmModerno').textContent = titulo;
+            const elMensaje = document.getElementById('mensajeConfirmModerno');
+            if (permitirHtml) {
+                elMensaje.innerHTML = mensaje;
+            } else {
+                elMensaje.textContent = mensaje;
+            }
+            const btn = document.getElementById('btnConfirmarConfirmModerno');
+
+            let resuelto = false;
+
+            btn.onclick = () => {
+                resuelto = true;
+                btn.onclick = null;
+                modalConfirmModerno.hide();
+                resolve(true);
+            };
+
+            document.getElementById('modalConfirmModerno').addEventListener('hidden.bs.modal', function onHide() {
+                this.removeEventListener('hidden.bs.modal', onHide);
+                if (!resuelto) resolve(false);
+            }, { once: true });
+
+            modalConfirmModerno.show();
+        });
+    }
+    const modalExito = new bootstrap.Modal(document.getElementById('modalExito'));
+    const modalSubidaExito = new bootstrap.Modal(
+        document.getElementById('modalSubidaExito')
+    );
+    function mostrarModalSubidaExito(texto = 'Imagen Cargada Exitosamente') {
+        const span = document.getElementById('textoModalSubidaExito');
+        if (span) span.textContent = texto;
+        modalSubidaExito.show();
+    }
+    const modalCargando = new bootstrap.Modal(
+        document.getElementById('modalCargando')
+    );
+    const modalEnviandoDrive = new bootstrap.Modal(
+        document.getElementById('modalEnviandoDrive')
+    );
+    document
+        .getElementById('modalPassword')
+        .addEventListener('hidden.bs.modal', () => {
+
+            inputPassword.value = '';
+            passwordError.classList.add('d-none');
+
+            accionProtegida = null;
+        });
+
+    document
+        .getElementById('modalPassword')
+        .addEventListener('hidden.bs.modal', () => {
+
+            if (textareaEditando) {
+
+                textareaEditando.value = valorOriginalTextarea;
+                textareaEditando.dataset.old = valorOriginalTextarea;
+
+                autoAjustarTextarea(textareaEditando);
+
+
+                const boton = textareaEditando.closest('.ca-card')?.querySelector('.btn-guardar');
+                if (boton) boton.classList.add('d-none');
+
+
+                if (!valorOriginalTextarea) {
+                    textareaEditando.classList.add('nombre-placeholder');
+
+                }
+
+                textareaEditando = null;
+                valorOriginalTextarea = '';
+            }
+
+
+            inputPassword.value = '';
+            passwordError.classList.add('d-none');
+        });
+
+    const btnConfirmarEliminar = document.getElementById('btnConfirmarEliminar');
+
+    function pedirPassword(textoAccion, cb, imagenPreview = null) {
+        if (edicionLibre) {
+            cb();
+            return;
+        }
+
+        accionProtegida = cb;
+        inputPassword.value = '';
+        passwordError.classList.add('d-none');
+        passwordError.innerText = 'Contraseña incorrecta';
+
+        const esEliminar = /eliminar|quitar/i.test(textoAccion);
+        const claseAccion = esEliminar ? 'accion-modal-eliminar' : 'accion-modal-editar';
+
+        let textoConSubrayado = textoAccion.replace(
+            /\b(eliminar|agregar|editar|cambiar|trasladar|guardar|subir|quitar)\b/gi,
+            '<u>$1</u>'
+        );
+        textoConSubrayado = textoConSubrayado.replace(
+            /"([^"]+)"/g,
+            '<span class="accion-modal-comillas">"$1"</span>'
+        );
+
+        document.getElementById('tituloModalPassword').innerHTML =
+            `Ingrese Contraseña para <span class="${claseAccion}">${textoConSubrayado}</span>`;
+
+        const previewImg = document.getElementById('previewImagenPassword');
+        const previewGrid = document.getElementById('previewImagenesPassword');
+
+        // 🔹 Reiniciar ambos previews antes de decidir cuál mostrar
+        previewImg.src = '';
+        previewImg.classList.add('d-none');
+        previewGrid.innerHTML = '';
+        previewGrid.classList.add('d-none');
+
+        if (Array.isArray(imagenPreview) && imagenPreview.length > 0) {
+            // 👇 NUEVO: varias imágenes (ej. varios carros seleccionados)
+            imagenPreview.forEach(url => {
+                if (!url) return;
+                const img = document.createElement('img');
+                img.src = url;
+                img.className = 'preview-imagen-password-mini';
+                previewGrid.appendChild(img);
+            });
+            previewGrid.classList.remove('d-none');
+        } else if (imagenPreview) {
+            // Comportamiento normal: una sola imagen (Eliminar, Cambiar Logo, etc.)
+            previewImg.src = imagenPreview;
+            previewImg.classList.remove('d-none');
+        }
+
+        modalPassword.show();
+    }
+
+    function normalizarTextoCategoria(valor) {
+        return (valor || '')
+            .toString()
+            .trim()
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\s+/g, '-');
+    }
+
+    function leerCategoriaMeta(valor) {
+        const crudo = (valor || '').toString().trim();
+        if (!crudo) return { categoria: '', categorias: [], logo: '', orden: null };
+
+        if (crudo.startsWith('{')) {
+            try {
+                const meta = JSON.parse(crudo);
+                const categorias = Array.isArray(meta.categorias)
+                    ? meta.categorias.map(normalizarTextoCategoria).filter(Boolean)
+                    : [];
+                const categoria = normalizarTextoCategoria(meta.categoria || '');
+                const listaCategorias = [...new Set(categorias.length ? categorias : (categoria ? [categoria] : []))];
+                return {
+                    categoria: listaCategorias[0] || '',
+                    categorias: listaCategorias,
+                    logo: meta.logo || '',
+                    orden: meta.orden === null || meta.orden === undefined || meta.orden === ''
+                        ? null
+                        : (Number.isFinite(Number(meta.orden)) ? Number(meta.orden) : null)
+                };
+            } catch (error) {
+                const categoria = normalizarTextoCategoria(crudo);
+                return { categoria, categorias: categoria ? [categoria] : [], logo: '', orden: null };
+            }
+        }
+
+        const categoria = normalizarTextoCategoria(crudo);
+        return { categoria, categorias: categoria ? [categoria] : [], logo: '', orden: null };
+    }
+
+    function normalizarCategoria(valor) {
+        return leerCategoriaMeta(valor).categoria;
+    }
+
+    function categoriasCategoria(valor) {
+        return leerCategoriaMeta(valor).categorias;
+    }
+
+    function tieneCategoria(valor, categoria) {
+        return categoriasCategoria(valor).includes(normalizarTextoCategoria(categoria));
+    }
+
+    function esCategoriaOtros(valor) {
+        return (valor || '').replace(/-/g, '') === 'otros';
+    }
+
+    function esSoloVisibleEnOtros(categoria) {
+        return categoriasCategoria(categoria).some(esCategoriaOtros);
+    }
+
+    function logoCategoria(valor) {
+        return leerCategoriaMeta(valor).logo;
+    }
+
+    function nombresCategorias(valor) {
+        return categoriasCategoria(valor)
+            .map(categoria => ({ valor: categoria, nombre: nombreCategoria(categoria) }))
+            .filter(item => item.nombre);
+    }
+
+    function agregarChipsCategoria(card, valor) {
+        nombresCategorias(valor).forEach(item => {
+            const chip = document.createElement('div');
+            chip.className = 'categoria-chip';
+            if (item.valor === 'treasure-hunt') {
+                chip.classList.add('categoria-chip-treasure');
+            }
+            chip.textContent = item.nombre;
+            card.appendChild(chip);
+        });
+    }
+
+    function pareceLogoPorTamano(width, height) {
+        if (!width || !height) return false;
+        const ratio = width / height;
+
+        return ratio >= 0.72 && ratio <= 1.38;
+    }
+
+    function aplicarVista2DSiNoEsLogo(img, ca) {
+        if (!ca.imagen2d) return;
+        img.src = ca.imagen2d;
+    }
+
+    function serializarCategoriaMeta(categoria, logo = '', orden = null) {
+        const categorias = Array.isArray(categoria)
+            ? [...new Set(categoria.map(normalizarTextoCategoria).filter(Boolean))]
+            : (normalizarTextoCategoria(categoria) ? [normalizarTextoCategoria(categoria)] : []);
+        const ordenNumero = orden === null || orden === undefined || orden === ''
+            ? null
+            : (Number.isFinite(Number(orden)) ? Number(orden) : null);
+
+        if (!logo && ordenNumero === null && categorias.length <= 1) return categorias[0] || null;
+
+        const meta = {};
+        if (categorias.length > 1) {
+            meta.categorias = categorias;
+        } else {
+            meta.categoria = categorias[0] || '';
+        }
+        if (logo) meta.logo = logo;
+        if (ordenNumero !== null) meta.orden = ordenNumero;
+        return JSON.stringify(meta);
+    }
+
+    async function guardarCampoCategoria(id, cambios) {
+        const index = cacheCA.findIndex(item => item.id === id);
+        let valorActual = index !== -1 ? cacheCA[index].categoria : undefined;
+
+        if (valorActual === undefined) {
+            const { data } = await supabase
+                .from('ca')
+                .select('categoria')
+                .eq('id', id)
+                .single();
+            valorActual = data?.categoria || null;
+        }
+
+        const metaActual = leerCategoriaMeta(valorActual);
+        let nuevasCategorias = [...metaActual.categorias];
+
+        if (Object.prototype.hasOwnProperty.call(cambios, 'categorias')) {
+            nuevasCategorias = cambios.categorias;
+        } else if (Object.prototype.hasOwnProperty.call(cambios, 'agregarCategoria')) {
+            const categoriaAgregar = normalizarTextoCategoria(cambios.agregarCategoria);
+            nuevasCategorias = [...new Set([...nuevasCategorias, categoriaAgregar].filter(Boolean))];
+        } else if (Object.prototype.hasOwnProperty.call(cambios, 'quitarCategoria')) {
+            const categoriaQuitar = normalizarTextoCategoria(cambios.quitarCategoria);
+            nuevasCategorias = nuevasCategorias.filter(categoria => categoria !== categoriaQuitar);
+        } else if (Object.prototype.hasOwnProperty.call(cambios, 'categoria')) {
+            const categoriaUnica = normalizarTextoCategoria(cambios.categoria);
+            nuevasCategorias = categoriaUnica ? [categoriaUnica] : [];
+        }
+
+        const nuevoLogo = Object.prototype.hasOwnProperty.call(cambios, 'logo')
+            ? cambios.logo
+            : metaActual.logo;
+        const nuevoOrden = Object.prototype.hasOwnProperty.call(cambios, 'orden')
+            ? cambios.orden
+            : metaActual.orden;
+        const nuevoValor = serializarCategoriaMeta(nuevasCategorias, nuevoLogo, nuevoOrden);
+
+        const { error } = await supabase
+            .from('ca')
+            .update({ categoria: nuevoValor })
+            .eq('id', id);
+
+        if (!error && index !== -1) {
+            cacheCA[index].categoria = nuevoValor;
+        }
+
+        return { error, valor: nuevoValor };
+    }
+
+    function ordenarResultadosCategoria(resultados) {
+        return [...resultados].sort((a, b) => {
+            const ordenA = leerCategoriaMeta(a.categoria).orden;
+            const ordenB = leerCategoriaMeta(b.categoria).orden;
+
+            if (ordenA !== null && ordenB !== null) return ordenA - ordenB;
+            if (ordenA !== null) return -1;
+            if (ordenB !== null) return 1;
+            return a.id - b.id;
+        });
+    }
+    async function guardarOrdenCategoriaDesdeDOM() {
+        const ids = Array.from(caContainer.querySelectorAll('.ca-card[data-id]'))
+            .map(card => parseInt(card.dataset.id))
+            .filter(Boolean);
+
+        for (let index = 0; index < ids.length; index++) {
+            const { error } = await guardarCampoCategoria(ids[index], { orden: index + 1 });
+            if (error) {
+                alert("Error al guardar orden: " + error.message);
+                return;
+            }
+        }
+    }
+
+
+    // ============================================================
+    //  SISTEMA DE ARRASTRE MODERNO
+    // ============================================================
+    function initDragSystem() {
+        function startDrag(e, card) {
+            if (dragState.isDragging) return;
+            if (!modoMoverCategoria) return;
+            if (e.target.closest('button, input, select, textarea')) return;
+
+            e.preventDefault();
+
+            const rect = card.getBoundingClientRect();
+            const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+
+            const ghost = card.cloneNode(true);
+            ghost.style.position = 'fixed';
+            ghost.style.width = rect.width + 'px';
+            ghost.style.height = rect.height + 'px';
+            ghost.style.left = rect.left + 'px';
+            ghost.style.top = rect.top + 'px';
+            ghost.style.pointerEvents = 'none';
+            ghost.style.zIndex = '10000';
+            ghost.style.opacity = '0.85';
+            ghost.style.transform = 'scale(1.02)';
+            ghost.style.boxShadow = '0 20px 60px rgba(0,0,0,0.4)';
+            ghost.style.borderRadius = '8px';
+            ghost.style.transition = 'none';
+            ghost.style.background = 'rgba(255,255,255,0.95)';
+            document.body.appendChild(ghost);
+
+            card.classList.add('dragging-source');
+
+            dragState.isDragging = true;
+            dragState.sourceElement = card;
+            dragState.dragGhost = ghost;
+            dragState.offsetX = clientX - rect.left;
+            dragState.offsetY = clientY - rect.top;
+            dragState.hasMoved = false;
+            dragState.currentTarget = null;
+
+            if (dragState.longPressTimer) {
+                clearTimeout(dragState.longPressTimer);
+                dragState.longPressTimer = null;
+            }
+            dragState.isLongPress = false;
+        }
+
+        function moveDrag(e) {
+            if (!dragState.isDragging) return;
+            e.preventDefault();
+
+            const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+
+            if (dragState.dragGhost) {
+                dragState.dragGhost.style.left = (clientX - dragState.offsetX) + 'px';
+                dragState.dragGhost.style.top = (clientY - dragState.offsetY) + 'px';
+            }
+
+            dragState.dragGhost.style.pointerEvents = 'none';
+            const elementUnder = document.elementFromPoint(clientX, clientY);
+            dragState.dragGhost.style.pointerEvents = '';
+
+            const targetCard = elementUnder?.closest('.ca-card');
+
+            if (dragState.currentTarget && dragState.currentTarget !== targetCard) {
+                dragState.currentTarget.classList.remove('drag-over');
+            }
+
+            if (targetCard && targetCard !== dragState.sourceElement && targetCard.dataset.id) {
+                targetCard.classList.add('drag-over');
+                dragState.currentTarget = targetCard;
+                dragState.hasMoved = true;
+            } else if (dragState.currentTarget) {
+                dragState.currentTarget.classList.remove('drag-over');
+                dragState.currentTarget = null;
+            }
+        }
+        function endDrag(e) {
+            if (!dragState.isDragging) return;
+
+            if (dragState.dragGhost) {
+                dragState.dragGhost.remove();
+                dragState.dragGhost = null;
+            }
+
+            if (dragState.sourceElement) {
+                dragState.sourceElement.classList.remove('dragging-source');
+            }
+
+            if (dragState.hasMoved && dragState.currentTarget) {
+                const sourceId = parseInt(dragState.sourceElement.dataset.id);
+                const targetId = parseInt(dragState.currentTarget.dataset.id);
+
+                if (sourceId !== targetId) {
+                    const container = caContainer;
+                    const sourceCard = dragState.sourceElement;
+                    const targetCard = dragState.currentTarget;
+
+                    const sourceIndex = Array.from(container.children).indexOf(sourceCard);
+                    const targetIndex = Array.from(container.children).indexOf(targetCard);
+
+                    if (sourceIndex !== -1 && targetIndex !== -1) {
+                        if (sourceIndex < targetIndex) {
+                            container.insertBefore(sourceCard, targetCard.nextSibling);
+                        } else {
+                            container.insertBefore(sourceCard, targetCard);
+                        }
+                        guardarOrdenCategoriaDesdeDOM();
+                        // Ya NO se sale del modo mover automáticamente.
+                        // El usuario decide cuándo salir con el botón "Salir".
+                    }
+                }
+            }
+
+            if (dragState.currentTarget) {
+                dragState.currentTarget.classList.remove('drag-over');
+            }
+
+            dragState.isDragging = false;
+            dragState.sourceElement = null;
+            dragState.currentTarget = null;
+            dragState.hasMoved = false;
+        }
+
+        const dragHandlers = {
+            touchStart: function (e) {
+                const card = this;
+                if (e.touches.length !== 1) return;
+                if (!modoMoverCategoria) return;
+                if (e.target.closest('button, input, select, textarea')) return;
+
+                const touch = e.touches[0];
+                dragState.startX = touch.clientX;
+                dragState.startY = touch.clientY;
+                dragState.isLongPress = false;
+
+                if (dragState.longPressTimer) {
+                    clearTimeout(dragState.longPressTimer);
+                }
+
+                dragState.longPressTimer = setTimeout(() => {
+                    dragState.isLongPress = true;
+                    startDrag(e, card);
+                }, 500);
+            },
+
+            touchMove: function (e) {
+                if (!dragState.isDragging) {
+                    if (dragState.longPressTimer && e.touches.length === 1) {
+                        const touch = e.touches[0];
+                        const dx = touch.clientX - dragState.startX;
+                        const dy = touch.clientY - dragState.startY;
+                        if (Math.sqrt(dx * dx + dy * dy) > 15) {
+                            clearTimeout(dragState.longPressTimer);
+                            dragState.longPressTimer = null;
+                        }
+                    }
+                    return;
+                }
+                moveDrag(e);
+            },
+
+            touchEnd: function (e) {
+                if (dragState.longPressTimer) {
+                    clearTimeout(dragState.longPressTimer);
+                    dragState.longPressTimer = null;
+                }
+                if (dragState.isDragging) {
+                    endDrag(e);
+                }
+            },
+
+            mouseDown: function (e) {
+                const card = this;
+                if (e.button !== 0) return;
+                if (!modoMoverCategoria) return;
+                if (e.target.closest('button, input, select, textarea')) return;
+                if (e.target.closest('.ca-imagen-principal')) return;
+
+                dragState.startX = e.clientX;
+                dragState.startY = e.clientY;
+                dragState.isLongPress = false;
+
+                if (dragState.longPressTimer) {
+                    clearTimeout(dragState.longPressTimer);
+                }
+
+                dragState.longPressTimer = setTimeout(() => {
+                    dragState.isLongPress = true;
+                    startDrag(e, card);
+                }, 500);
+
+                document.addEventListener('mousemove', dragHandlers.mouseMove);
+                document.addEventListener('mouseup', dragHandlers.mouseUp);
+                document.addEventListener('mouseleave', dragHandlers.mouseLeave);
+            },
+
+            mouseMove: function (e) {
+                if (!dragState.isDragging) {
+                    if (dragState.longPressTimer) {
+                        const dx = e.clientX - dragState.startX;
+                        const dy = e.clientY - dragState.startY;
+                        if (Math.sqrt(dx * dx + dy * dy) > 15) {
+                            clearTimeout(dragState.longPressTimer);
+                            dragState.longPressTimer = null;
+                        }
+                    }
+                    return;
+                }
+                moveDrag(e);
+            },
+
+            mouseUp: function (e) {
+                if (dragState.longPressTimer) {
+                    clearTimeout(dragState.longPressTimer);
+                    dragState.longPressTimer = null;
+                }
+                document.removeEventListener('mousemove', dragHandlers.mouseMove);
+                document.removeEventListener('mouseup', dragHandlers.mouseUp);
+                document.removeEventListener('mouseleave', dragHandlers.mouseLeave);
+                if (dragState.isDragging) {
+                    endDrag(e);
+                }
+            },
+
+            mouseLeave: function (e) {
+                if (dragState.isDragging) {
+                    endDrag(e);
+                }
+                document.removeEventListener('mousemove', dragHandlers.mouseMove);
+                document.removeEventListener('mouseup', dragHandlers.mouseUp);
+                document.removeEventListener('mouseleave', dragHandlers.mouseLeave);
+            }
+        };
+        function bloquearMenuContextual(e) {
+            if (modoMoverCategoria) {
+                e.preventDefault();
+            }
+        }
+
+        window.setupDragForCard = function (card) {
+            if (!card) return;
+
+            card.removeEventListener('touchstart', dragHandlers.touchStart);
+            card.removeEventListener('touchmove', dragHandlers.touchMove);
+            card.removeEventListener('touchend', dragHandlers.touchEnd);
+            card.removeEventListener('touchcancel', dragHandlers.touchEnd);
+            card.removeEventListener('mousedown', dragHandlers.mouseDown);
+            card.removeEventListener('mousemove', dragHandlers.mouseMove);
+            card.removeEventListener('mouseup', dragHandlers.mouseUp);
+            card.removeEventListener('mouseleave', dragHandlers.mouseLeave);
+            card.removeEventListener('contextmenu', bloquearMenuContextual);
+
+            card.addEventListener('touchstart', dragHandlers.touchStart, { passive: false });
+            card.addEventListener('touchmove', dragHandlers.touchMove, { passive: false });
+            card.addEventListener('touchend', dragHandlers.touchEnd, { passive: false });
+            card.addEventListener('touchcancel', dragHandlers.touchEnd, { passive: false });
+            card.addEventListener('mousedown', dragHandlers.mouseDown, { passive: false });
+            card.addEventListener('contextmenu', bloquearMenuContextual);
+        };
+    }
+
+    function nombreCategoria(valor) {
+        const encontrada = CATEGORIAS_CA.find(cat => cat.valor === normalizarCategoria(valor));
+        return encontrada ? encontrada.nombre : '';
+    }
+
+    function actualizarMapaIndices(data) {
+        mapaIndices = {};
+        let contador = 0;
+        data.forEach((item) => {
+            if (esSoloVisibleEnOtros(item.categoria)) return;
+            contador++;
+            mapaIndices[item.id] = contador;
+        });
+    }
+
+    function actualizarListaCarrusel(data) {
+        if (!enSoloImagen && Array.isArray(data)) {
+            idsCarrusel = data.map(item => item.id);
+        }
+    }
+
+    function indiceCarruselActual(id) {
+        return idsCarrusel.findIndex(itemId => itemId === id);
+    }
+
+    window.cambiarCarrusel = async (direccion) => {
+        if (idsCarrusel.length < 2 || !idImagenUnica) return;
+
+        let indexActual = indiceCarruselActual(idImagenUnica);
+        if (indexActual === -1) {
+            indexActual = 0;
+        }
+
+        const siguienteIndex =
+            (indexActual + direccion + idsCarrusel.length) % idsCarrusel.length;
+        const siguienteId = idsCarrusel[siguienteIndex];
+
+        await mostrarSoloCA(siguienteId, true);
+        history.replaceState(
+            { vista: 'soloImagen', id: siguienteId },
+            '',
+            window.location.href
+        );
+    };
+    function actualizarBotonesCategoria() {
+        // Ocultar TODOS los botones "Mover" que existan en el DOM
+        document.querySelectorAll('#btnMoverCategoria, .btn-mover-categoria, [id*="Mover"]').forEach(el => {
+            if (el.id === 'btnMoverCategoria' || el.classList.contains('btn-mover-categoria') || el.textContent.includes('Moverrrrr')) {
+                el.classList.add('d-none');
+            }
+        });
+
+        // Si estamos en una categoría, mostrar los botones
+        if (enCategoria && !enSeleccionCategoria && !enSoloImagen) {
+            // Mostrar botón Mover, respetando si el modo mover está activo o no
+            if (btnMoverCategoria) {
+                btnMoverCategoria.classList.remove('d-none');
+                if (modoMoverCategoria) {
+                    btnMoverCategoria.innerHTML = '<i class="bi bi-check-circle-fill"></i> Salir Modo Trasladar';
+                    btnMoverCategoria.className = 'btn btn-mover-toggle activo';
+                } else {
+                    btnMoverCategoria.innerHTML = '<i class="bi bi-shuffle"></i>Trasladar';
+                    btnMoverCategoria.className = 'btn btn-mover-toggle inactivo';
+                }
+            }
+            // Mostrar botón Agregar existentes
+            if (btnAgregarExistentes) {
+                btnAgregarExistentes.classList.remove('d-none');
+            }
+        } else {
+            // Ocultar botones cuando no estamos en categoría
+            if (btnMoverCategoria) {
+                btnMoverCategoria.classList.add('d-none');
+            }
+            if (btnAgregarExistentes) {
+                btnAgregarExistentes.classList.add('d-none');
+            }
+        }
+    }
+
+    function mostrarCargandoCategoria(texto) {
+        actualizarContador(0);
+        caContainer.classList.remove('vista-general');
+        caContainer.innerHTML = `
+            <div class="categoria-loading">
+                <div class="spinner-border text-light mb-2"></div>
+                <div>${texto}</div>
+            </div>
+        `;
+    }
+
+
+
+
+    function salirModoMoverSiNecesario() {
+        if (modoMoverCategoria) {
+            modoMoverCategoria = false;
+            caContainer.classList.remove('modo-mover-activo');
+        }
+    }
+
+    window.toggleMoverCategoria = () => {
+        if (!categoriaActiva) return;
+
+        if (modoMoverCategoria) {
+            modoMoverCategoria = false;
+            caContainer.classList.remove('modo-mover-activo');
+            actualizarVistaSegunEstado(); // esto llama a filtrarCategoria, que llama a actualizarBotonesCategoria()
+            return;
+        }
+
+        pedirPassword(`Trasladar carros de la Categoria "${nombreCategoria(categoriaActiva)}"`, async () => {
+            modoMoverCategoria = true;
+            caContainer.classList.add('modo-mover-activo');
+            await filtrarCategoria(categoriaActiva);
+            // Configurar arrastre para todas las tarjetas
+            document.querySelectorAll('.ca-card').forEach(card => {
+                if (window.setupDragForCard) {
+                    window.setupDragForCard(card);
+                }
+            });
+        });
+    };
+    function renderSeleccionCategoria(data) {
+        caContainer.innerHTML = '';
+        actualizarContador(data.length);
+        idsCarrusel = [];
+
+        const fragment = document.createDocumentFragment();
+
+        const toolbar = document.createElement('div');
+        toolbar.className = 'seleccion-toolbar';
+        toolbar.innerHTML = `
+        <div class="seleccion-titulo">Escoge carros para ${nombreCategoria(categoriaActiva)}</div>
+        <div class="seleccion-acciones">
+          <button id="btnGuardarSeleccionn" class="btn btn-success btn-sm" onclick="guardarSeleccionCategoria()">
+    Guardar selección
+</button>
+            <button class="btn btn-secondary btn-sm" onclick="cancelarSeleccionCategoria()">Cancelar</button>
+        </div>
+    `;
+        fragment.appendChild(toolbar);
+
+        if (data.length === 0) {
+            const vacio = document.createElement('div');
+            vacio.className = 'categoria-loading';
+            vacio.textContent = 'No hay carros disponibles para agregar.';
+            fragment.appendChild(vacio);
+        }
+
+        data.forEach(ca => {
+            const numero = mapaIndices[ca.id] ?? '';
+            const logoUrl = logoCategoria(ca.categoria); // 👈 NUEVO: obtenemos el logo
+            const usarImagen2DComoPrincipal = !ca.imagen && !!ca.imagen2d; // 👈 NUEVO
+            const urlImagen = ca.imagen || ca.imagen2d; // 👈 NUEVO: fallback a la traslúcida
+            const card = document.createElement('div');
+            card.className = 'ca-card ca-card-seleccion';
+            card.dataset.id = ca.id;
+
+            const check = document.createElement('input');
+            check.type = 'checkbox';
+            check.className = 'form-check-input seleccion-checkbox';
+            check.value = ca.id;
+            check.onclick = event => event.stopPropagation();
+
+            const img = document.createElement('img');
+            img.className = 'ca-imagen-principal';
+            img.loading = 'lazy';
+            img.src = urlImagen;
+
+            // 👇 NUEVO: si solo hay vista 3D, se muestra translúcida como en renderCA
+            if (usarImagen2DComoPrincipal) {
+                img.classList.add('imagen-principal-prestada');
+                img.title = 'Vista previa desde Imagen 3D (aún no hay imagen principal)';
+            }
+
+            const nombre = document.createElement('div');
+            nombre.className = 'seleccion-nombre';
+            nombre.textContent = ca.nombre && ca.nombre !== 'Sin nombre'
+                ? ca.nombre
+                : 'Sin nombre';
+
+            const numeroDiv = document.createElement('div');
+            numeroDiv.className = 'ca-numero';
+            numeroDiv.textContent = numero;
+
+            card.appendChild(img);
+
+            // 👇 NUEVO BLOQUE: pinta el logo si el carro tiene uno
+            if (logoUrl) {
+                const logo = document.createElement('img');
+                logo.className = 'ca-logo';
+                logo.loading = 'lazy';
+                logo.src = logoUrl;
+                logo.alt = 'Logo';
+                card.appendChild(logo);
+            }
+
+            agregarChipsCategoria(card, ca.categoria);
+
+            card.appendChild(numeroDiv);
+            card.appendChild(nombre);
+
+            card.onclick = () => {
+                check.checked = !check.checked;
+                card.classList.toggle('seleccionado', check.checked);
+            };
+
+            card.appendChild(check);
+            fragment.appendChild(card);
+        });
+
+        caContainer.appendChild(fragment);
+    }
+
+    window.iniciarSeleccionCategoria = async () => {
+        if (!categoriaActiva) return;
+
+        enSeleccionCategoria = true;
+        salirModoMoverSiNecesario();
+        actualizarBotonesCategoria();
+        limpiarEstadoBotonesVista('');
+
+        const btnAbajo = document.getElementById('btnAbajo');
+        const cabecera = document.getElementById('contenedorCabecera');
+        if (btnAbajo && cabecera) {
+            btnAbajo.classList.remove('d-none');
+            btnAbajo.classList.add('btn-posicion-cabecera');
+            cabecera.appendChild(btnAbajo);
+        }
+
+        zonaAgregar.classList.add('d-none');
+        document.getElementById('resultadoBusqueda').style.display = 'block';
+
+        mostrarCargandoCategoria('Cargando carros para seleccionar...');
+        const { data } = await supabase
+            .from('ca')
+            .select('*')
+            .order('id', { ascending: true });
+
+        if (!data) return;
+
+        cacheCA = await limpiarTarjetasVacias(data);
+        actualizarMapaIndices(cacheCA);
+
+        const disponibles = cacheCA.filter(ca =>
+            !tieneCategoria(ca.categoria, categoriaActiva) &&
+            (esCategoriaOtros(categoriaActiva) || !esSoloVisibleEnOtros(ca.categoria))
+        );
+
+        renderSeleccionCategoria(disponibles);
+    };
+
+    window.cancelarSeleccionCategoria = async () => {
+        enSeleccionCategoria = false;
+        zonaAgregar.classList.remove('d-none');
+        actualizarBotonesCategoria();
+
+        const btnAbajo = document.getElementById('btnAbajo');
+        if (btnAbajo) {
+            btnAbajo.classList.remove('btn-posicion-cabecera');
+            zonaAgregar.prepend(btnAbajo);
+        }
+
+        await filtrarCategoria(categoriaActiva);
+    };
+    window.guardarSeleccionCategoria = () => {
+        const seleccionados = Array.from(
+            document.querySelectorAll('.seleccion-checkbox:checked')
+        ).map(check => parseInt(check.value));
+
+        if (seleccionados.length === 0) {
+            alert('Selecciona al menos un carro.');
+            return;
+        }
+
+        // 👇 NUEVO: junta las imágenes de los carros seleccionados para mostrarlas en el modal
+        const imagenesPreview = seleccionados
+            .map(id => cacheCA.find(ca => ca.id === id))
+            .filter(Boolean)
+            .map(ca => ca.imagen || ca.imagen2d)
+            .filter(Boolean);
+
+        pedirPassword(`Agregar carros a la Categoria "${nombreCategoria(categoriaActiva)}"`, async () => {
+            for (const id of seleccionados) {
+                const { error } = await guardarCampoCategoria(id, {
+                    agregarCategoria: categoriaActiva,
+                    orden: null
+                });
+
+                if (error) {
+                    alert("Error al guardar categoria: " + error.message);
+                    return;
+                }
+            }
+
+            enSeleccionCategoria = false;
+            zonaAgregar.classList.remove('d-none');
+            actualizarBotonesCategoria();
+
+            const btnAbajo = document.getElementById('btnAbajo');
+            if (btnAbajo) {
+                btnAbajo.classList.remove('btn-posicion-cabecera');
+                zonaAgregar.prepend(btnAbajo);
+            }
+
+            await filtrarCategoria(categoriaActiva);
+        }, imagenesPreview);
+    };
+    function moverBotonesConfig() {
+        const contenedorEditar = document.getElementById('contenedorBtnEditar');
+        const contenedorBotones = document.getElementById('contenedorConfigBotones');
+        const btnEditarActual = document.getElementById('btnEditar');
+        const btnLibre = document.getElementById('btnEdicionLibre');
+        const btnExcel = document.getElementById('btnDescargarExcel');
+        const btnFondo = document.getElementById('btnCambiarFondo');
+        const checkMantenerVista = document.querySelector('.check-mantener-vista');
+
+        if (contenedorEditar && btnEditarActual) contenedorEditar.appendChild(btnEditarActual);
+        [btnLibre, btnExcel, btnFondo].forEach(btn => {
+            if (contenedorBotones && btn) contenedorBotones.appendChild(btn);
+        });
+
+        if (contenedorBotones && checkMantenerVista) contenedorBotones.appendChild(checkMantenerVista);
+
+        if (btnLibre) btnLibre.style.display = '';
+
+        document.querySelectorAll('.barra-superior > .grupo-derecha').forEach(grupo => {
+            if (!grupo.querySelector('#btnConfig') && !grupo.querySelector('button')) {
+                grupo.remove();
+            }
+        });
+    }
+
+    window.pedirCambioFondo = () =>
+        pedirPassword('Cambiar el Fondo', async () => {
+
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+
+            input.onchange = async () => {
+                const file = input.files[0];
+                if (!file) return;
+
+                const url = await subirImagen(file);
+                if (!url) return;
+
+                // Guardar en Supabase
+                await supabase
+                    .from('configuracion')
+                    .update({ fondo_url: url, updated_at: new Date() })
+                    .eq('id', 1);
+
+                aplicarFondo(url);
+                mostrarModalSubidaExito();
+            };
+
+            input.click();
+        });
+    function aplicarFondo(url) {
+        const preload = new Image();
+        preload.onload = () => {
+            document.documentElement.style.setProperty(
+                '--fondo-body',
+                `url("${url}")`
+            );
+        };
+        preload.onerror = () => {
+            // Si falla el precargado por algún motivo, igual la aplicamos
+            document.documentElement.style.setProperty(
+                '--fondo-body',
+                `url("${url}")`
+            );
+        };
+        preload.src = url;
+    }
+    async function cargarFondo() {
+        const { data } = await supabase
+            .from('configuracion')
+            .select('fondo_url')
+            .eq('id', 1)
+            .single();
+
+        if (data?.fondo_url) {
+            aplicarFondo(data.fondo_url);
+        }
+    }
+
+
+
+    cargarFondo();
+
+    async function cargarCategorias() {
+        const { data } = await supabase
+            .from('configuracion')
+            .select('categorias_json')
+            .eq('id', 1)
+            .single();
+
+        if (data?.categorias_json) {
+            try {
+                const guardadas = JSON.parse(data.categorias_json);
+                if (Array.isArray(guardadas) && guardadas.length > 0) {
+                    CATEGORIAS_CA = guardadas;
+                }
+            } catch (e) {
+                console.error('Error leyendo categorias_json', e);
+            }
+        } else {
+            // Primera vez que se usa: guarda las categorias actuales en la base de datos
+            await guardarCategoriasEnDB();
+        }
+
+        ordenarCategoriasAlfabeticamente(); // 👈 NUEVO: ordena lo que llegó de la BD
+        renderCategoriasDropdown();
+    }
+
+    async function guardarCategoriasEnDB() {
+        await supabase
+            .from('configuracion')
+            .update({ categorias_json: JSON.stringify(CATEGORIAS_CA) })
+            .eq('id', 1);
+    }
+    function renderCategoriasDropdown() {
+        const contenedor = document.getElementById('listaCategoriasDinamicas');
+        if (!contenedor) return;
+
+        contenedor.innerHTML = '';
+
+        // 👇 NUEVO: calcula cuántas filas debe tener cada columna para que
+        // ambas queden parejas (sin huecos), y desde qué categoria empieza
+        // la segunda columna
+        const panelCategorias = document.querySelector('.menu-categorias-panel');
+        const totalItemsMenu = 1 + CATEGORIAS_CA.length; // 1 = el boton "Todos"
+        const filasPorColumna = Math.ceil(totalItemsMenu / 2);
+        if (panelCategorias) panelCategorias.style.setProperty('--filas-cat', filasPorColumna);
+
+        CATEGORIAS_CA.forEach((cat, indice) => {
+            const item = document.createElement('div');
+            item.className = 'dropdown-item dropdown-item-cat';
+            if (cat.valor === 'treasure-hunt') {
+                item.classList.add('item-treasure');
+            } else {
+                item.classList.add('item-degradado');
+            }
+
+            // 👇 NUEVO: si esta categoria cae en la segunda columna, le
+            // agregamos la clase para pintarle la linea divisoria
+            const posicionGlobal = indice + 2; // +2 porque "Todos" ocupa la posicion 1
+            if (posicionGlobal > filasPorColumna) {
+                item.classList.add('columna-derecha');
+            }
+
+            const btnNombre = document.createElement('button');
+            btnNombre.type = 'button';
+            btnNombre.className = 'btn-cat-nombre';
+            btnNombre.innerHTML = `<span class="icono-llanta">🛞</span>${cat.nombre}`;
+            btnNombre.onclick = () => filtrarCategoria(cat.valor);
+
+            const btnEditar = document.createElement('button'); // 👈 lápiz de edición
+            btnEditar.type = 'button';
+            btnEditar.className = 'btn-editar-categoria-item';
+            btnEditar.innerHTML = '<img src="https://i.ibb.co/v4QdHqPk/www.png" alt="Editar" class="icono-editar-categoria">';
+            btnEditar.title = 'Editar nombre';
+            btnEditar.onclick = (event) => {
+                event.stopPropagation();
+                iniciarEditarCategoriaNombre(cat.valor);
+            };
+
+            const btnEliminar = document.createElement('button'); // 👈 NUEVO: papelera de eliminar
+            btnEliminar.type = 'button';
+            btnEliminar.className = 'btn-editar-categoria-item btn-eliminar-categoria-item';
+            btnEliminar.innerHTML = '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera">';
+            btnEliminar.title = 'Eliminar categoria';
+            btnEliminar.onclick = (event) => {
+                event.stopPropagation();
+                iniciarEliminarCategoria(cat.valor);
+            };
+
+            item.appendChild(btnNombre);
+            item.appendChild(btnEditar);
+            item.appendChild(btnEliminar);
+            contenedor.appendChild(item);
+        });
+
+        actualizarInterfazEdicion();
+    }
+    function ordenarCategoriasAlfabeticamente() {
+        CATEGORIAS_CA.sort((a, b) =>
+            a.nombre.localeCompare(b.nombre, 'es', { sensitivity: 'base' })
+        );
+    }
+    window.iniciarCrearCategoria = () => {
+        pedirPassword('Crear Nueva Categoria', async () => {
+            const nombreNueva = await promptModerno('Nueva categoria', '', 'Ej: Motos');
+            if (!nombreNueva) return;
+
+            const valorNormalizado = normalizarTextoCategoria(nombreNueva);
+            if (!valorNormalizado) return;
+
+            const yaExiste = CATEGORIAS_CA.some(cat => cat.valor === valorNormalizado);
+            if (yaExiste) {
+                alert('Esa categoria ya existe.');
+                return;
+            }
+
+            CATEGORIAS_CA.push({ valor: valorNormalizado, nombre: nombreNueva.trim() });
+            ordenarCategoriasAlfabeticamente(); // 👈 NUEVO: ordena antes de guardar
+            await guardarCategoriasEnDB();
+            renderCategoriasDropdown();
+
+            mostrarModalEstado(
+                '✅ Categoria Creada',
+                `La categoria "${nombreNueva.trim()}" fue creada. Ya puedes usarla desde el menu Categorias.`,
+                '🆕'
+            );
+        });
+    };
+    window.iniciarEditarCategoriaNombre = (valor) => {
+        const categoria = CATEGORIAS_CA.find(cat => cat.valor === valor);
+        if (!categoria) return;
+
+        pedirPassword(`Editar el nombre de la Categoria "${categoria.nombre}"`, async () => {
+            const nuevoNombre = await promptModerno('Editar nombre de categoria', categoria.nombre);
+            if (!nuevoNombre) return;
+
+            categoria.nombre = nuevoNombre;
+            ordenarCategoriasAlfabeticamente();
+            await guardarCategoriasEnDB();
+            renderCategoriasDropdown();
+
+            mostrarModalEstado(
+                '✅ Categoria Editada',
+                `El nombre fue cambiado a "${categoria.nombre}".`,
+                '✏️'
+            );
+        });
+    };
+    window.iniciarEliminarCategoria = (valor) => {
+        const categoria = CATEGORIAS_CA.find(cat => cat.valor === valor);
+        if (!categoria) return;
+
+        pedirPassword(`Eliminar la Categoria "${categoria.nombre}"`, async () => {
+            const confirmar = await confirmModerno(
+                '¿Eliminar categoria?',
+                `¿Seguro que deseas eliminar <span class="nombre-categoria-destacado">${categoria.nombre}</span>? Los carros que la tengan asignada dejarán de mostrarla, pero NO se eliminarán del catálogo.`,
+                true
+            );
+            if (!confirmar) return;
+
+            CATEGORIAS_CA = CATEGORIAS_CA.filter(cat => cat.valor !== valor);
+            await guardarCategoriasEnDB();
+            renderCategoriasDropdown();
+
+            // Si estabas viendo justo esa categoría, vuelve a la página principal
+            if (categoriaActiva === valor) {
+                await irVistaPrincipal();
+            }
+
+            mostrarModalEstado(
+                '🗑️ Categoria Eliminada',
+                `La categoria "${categoria.nombre}" fue eliminada del menu.`,
+                '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera-modal">'
+            );
+        });
+    };
+    window.pedirDescargaExcel = () =>
+        pedirPassword('Enviar a Drive', () => {
+            generarExcel();
+        });
+    window.salirEdicionRapido = () => {
+        if (edicionLibre) {
+            activarEdicionLibre(); // ya está activa, esto la desactiva
+        } else if (modoEdicion) {
+            desactivarModoEdicion();
+        }
+    };
+    // -----------------------------------------
+    // ✅ FUNCIÓN CORRECTA: EDICIÓN SIN LÍMITES
+    // -----------------------------------------
+    window.activarEdicionLibre = function () {
+        // Si actualmente está activa, desactívala
+        if (edicionLibre) {
+            edicionLibre = false;
+            modoEdicion = false;
+            btnEditar.innerHTML = '<i class="bi bi-pencil-fill"></i> Editar';
+            btnEditar.classList.remove('btn-warning');
+            btnEditar.classList.add('btn-primary');
+
+            document.getElementById('btnEdicionLibre').innerHTML = '<i class="bi bi-lock-fill"></i> Edición Libre Bloqueada';
+            document.getElementById('btnEdicionLibre').classList.remove('btn-success');
+            document.getElementById('btnEdicionLibre').classList.add('btn-danger');
+
+            mostrarModalEstado(
+                '🔒 Edición Libre BLOQUEADA',
+                'Se restableció la seguridad, vuelve a ingresar la contraseña para editar.',
+                'Bloqueo Activo'
+            );
+
+            ejecutarPreservandoScroll(actualizarInterfazEdicion);
+            return;
+        }
+
+        // Si NO está activa, pide contraseña
+        pedirPassword('Edición sin Límites', cbEdicionLibre);
+    };
+    function cbEdicionLibre() {
+        edicionLibre = true;
+        modoEdicion = true;
+        modalPassword.hide();
+
+        // 🔹 Cambia solo el botón rojo a verde
+        const btn = document.getElementById('btnEdicionLibre');
+        btn.innerHTML = '<i class="bi bi-unlock-fill"></i> Edición Libre Activada (presiona para Salir)';
+        btn.classList.remove('btn-danger');
+        btn.classList.add('btn-success');
+
+        // 🚫 NO CAMBIA el botón "Editar"
+        // Mantiene su texto y color actuales
+
+        mostrarModalEstado(
+            '🔥 Edición Libre ACTIVADA',
+            'Todas las funciones están desbloqueadas SIN CONTRASEÑA.',
+            'Advertencia'
+        );
+
+        ejecutarPreservandoScroll(actualizarInterfazEdicion);
+    }
+
+
+    window.irAbajo = () => {
+        window.scrollTo({
+            top: document.body.scrollHeight,
+            behavior: 'auto'
+        });
+    };
+
+    window.onscroll = function () {
+        if (document.body.scrollTop > 50 || document.documentElement.scrollTop > 50) {
+            document.body.classList.add('scrolling');
+        } else {
+            document.body.classList.remove('scrolling');
+        }
+    };
+
+    window.validarPassword = () => {
+        if (!accionProtegida) return;
+
+        const inputVal = inputPassword.value;
+
+
+        let esAdmin = (parseInt(inputVal) + 239847) === ADMIN_KEY_HASH;
+        let esLibre = btoa(inputVal) === PASSWORD_EDICION_LIBRE;
+
+
+        if (accionProtegida.name === 'cbEdicionLibre') {
+            if (esLibre) {
+                ejecutarAccion();
+            } else {
+                mostrarError();
+            }
+        }
+
+        else {
+            if (esAdmin) {
+                ejecutarAccion();
+            } else {
+                mostrarError();
+            }
+        }
+
+        function ejecutarAccion() {
+            passwordError.classList.add('d-none');
+            accionProtegida();
+            modalPassword.hide();
+            inputPassword.value = '';
+        }
+
+        function mostrarError() {
+            passwordError.innerText = 'Contraseña incorrecta';
+            passwordError.classList.remove('d-none');
+        }
+    };
+
+
+    window.iniciarSubida = () =>
+        pedirPassword('Subir una Imagen', () =>
+            document.getElementById('inputSubirImagen').click()
+        );
+
+    async function optimizarImagen(file) {
+        return new Promise(resolve => {
+            const img = new Image();
+            const reader = new FileReader();
+
+            reader.onload = e => img.src = e.target.result;
+
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+
+                const MAX = 1600;
+                let { width, height } = img;
+
+                if (width > height && width > MAX) {
+                    height *= MAX / width;
+                    width = MAX;
+                } else if (height > MAX) {
+                    width *= MAX / height;
+                    height = MAX;
+                }
+
+                canvas.width = width;
+                canvas.height = height;
+
+                canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+
+                canvas.toBlob(
+                    blob => resolve(blob),
+                    'image/jpeg',
+                    0.85
+                );
+            };
+
+            reader.readAsDataURL(file);
+        });
+    }
+
+    async function subirImagen(file) {
+        modalCargando.show();
+
+        const imagenOptimizada = await optimizarImagen(file);
+
+        const fd = new FormData();
+        fd.append('file', imagenOptimizada);
+        fd.append('upload_preset', CLOUD_PRESET);
+
+        try {
+            const r = await fetch(
+                `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,
+                { method: 'POST', body: fd }
+            );
+
+            const data = await r.json();
+
+            modalCargando.hide();
+
+            if (!data.secure_url) {
+                alert("❌ Error al subir imagen");
+                return null;
+            }
+
+            return data.secure_url;
+
+        } catch (err) {
+            modalCargando.hide();
+            alert("❌ Error de conexión");
+            return null;
+        }
+    }
+
+    // 🔹 Espera a que un modal de Bootstrap termine COMPLETAMENTE su cierre
+    //    (si ya está cerrado, resuelve de inmediato)
+    function esperarModalCerrado(modalEl) {
+        return new Promise(resolve => {
+            if (!modalEl || !modalEl.classList.contains('show')) {
+                resolve();
+                return;
+            }
+            modalEl.addEventListener('hidden.bs.modal', () => resolve(), { once: true });
+        });
+    }
+
+    // 🔹 Hace scroll suave hasta el final Y ESPERA a que termine de verdad
+    //    antes de continuar (evita que otro modal se abra a mitad del scroll
+    //    y lo corte, que es lo que se sentía como "doble recarga").
+    function bajarAlFinalYEsperar() {
+        return new Promise(resolve => {
+            requestAnimationFrame(() => {
+                const destino = document.body.scrollHeight;
+                window.scrollTo({ top: destino, behavior: 'smooth' });
+
+                let resuelto = false;
+                const terminar = () => {
+                    if (resuelto) return;
+                    resuelto = true;
+                    window.removeEventListener('scrollend', terminar);
+                    resolve();
+                };
+
+                // 'scrollend' es el evento ideal (se dispara justo cuando
+                // el scroll suave termina), pero no todos los navegadores
+                // lo soportan aún, así que agregamos un timeout de respaldo
+                window.addEventListener('scrollend', terminar, { once: true });
+                setTimeout(terminar, 700);
+            });
+        });
+    }
+
+    let subidaImagenEnProceso = false;
+
+    window.agregarCAAutomatico = async input => {
+        if (subidaImagenEnProceso) {
+            input.value = '';
+            return;
+        }
+
+        const file = input.files[0];
+        if (!file) return;
+
+        subidaImagenEnProceso = true;
+
+        const categoriaNueva = enCategoria ? categoriaActiva : null;
+        const url = await subirImagen(file);
+        if (!url) {
+            subidaImagenEnProceso = false;
+            return;
+        }
+
+        await supabase.from('ca').insert({
+            nombre: 'Sin nombre',
+            imagen: url,
+            imagen2d: null,
+            categoria: categoriaNueva
+        });
+
+        input.value = '';
+
+        // 🔧 RECARGA LAS CARDS SIN PASAR POR EL ESQUELETO (evita el doble parpadeo)
+        const { data } = await supabase
+            .from('ca')
+            .select('*')
+            .order('id', { ascending: true });
+
+        if (data) {
+            cacheCA = await limpiarTarjetasVacias(data);
+            actualizarMapaIndices(cacheCA);
+
+            if (categoriaNueva) {
+                const resultados = ordenarResultadosCategoria(
+                    cacheCA.filter(ca => tieneCategoria(ca.categoria, categoriaNueva))
+                );
+                renderCA(resultados, false);
+            } else {
+                renderCA(cacheCA.filter(ca => !esSoloVisibleEnOtros(ca.categoria)), false);
+            }
+        }
+
+        // 🔹 1) Esperar a que el modal "Cargando imagen..." termine de cerrarse
+        const modalCargandoEl = document.getElementById('modalCargando');
+        await esperarModalCerrado(modalCargandoEl);
+
+        // 🔹 2) Hacer el scroll y ESPERAR a que termine por completo
+        await bajarAlFinalYEsperar();
+
+        // 🔹 3) SOLO AHORA, con el scroll ya quieto, abrir el modal de éxito
+        //    (así Bootstrap no reajusta el <body> a mitad de la animación)
+        mostrarModalSubidaExito();
+        subidaImagenEnProceso = false;
+    };
+    async function buscarDentroDeSeleccion(termino) {
+        const resultadoTexto = document.getElementById('resultadoBusqueda');
+        limpiarEstadoBotonesVista('');
+        document.getElementById('btnDescargarExcel').style.display = 'none';
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+
+        if (cacheCA.length === 0) {
+            const { data } = await supabase.from('ca').select('*').order('id', { ascending: true });
+            if (data) {
+                cacheCA = data;
+                actualizarMapaIndices(cacheCA);
+            }
+        }
+
+        const disponibles = cacheCA.filter(ca =>
+            !tieneCategoria(ca.categoria, categoriaActiva) &&
+            (esCategoriaOtros(categoriaActiva) || !esSoloVisibleEnOtros(ca.categoria))
+        );
+
+        const filtrados = termino
+            ? disponibles.filter(ca => ca.nombre && ca.nombre.toLowerCase().includes(termino))
+            : disponibles;
+
+        resultadoTexto.classList.remove('forzar-oculto');
+        resultadoTexto.style.display = 'block';
+        resultadoTexto.textContent = termino
+            ? `✅ Se encontraron ${filtrados.length} coincidencia${filtrados.length !== 1 ? 's' : ''}.`
+            : '';
+
+        renderSeleccionCategoria(filtrados);
+    }
+
+    window.buscarCA = async () => {
+        cerrarLensCamara();
+        salirModoMoverSiNecesario();
+        const t = inputBuscar.value.trim().toLowerCase();
+
+        // 🔹 Si estamos en "Agregar existentes", buscar DENTRO de esa lista
+        if (enSeleccionCategoria) {
+            await buscarDentroDeSeleccion(t);
+            return;
+        }
+
+        // 🔹 Ocultar botón Excel
+        document.getElementById('btnDescargarExcel').style.display = 'none';
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+
+        const resultadoTexto = document.getElementById('resultadoBusqueda');
+
+        if (!t) {
+            enBusqueda = false;
+            terminoBusqueda = '';
+            tipoBusquedaActiva = '';
+            resultadoTexto.style.display = 'none';
+            irVistaPrincipal();
+            return;
+        }
+
+        // 🔹 GUARDAR ESTADO ANTERIOR antes de realizar la búsqueda
+        if (!restaurandoVista && !enBusqueda && !enSoloImagen) {
+            const estadoAnterior = {
+                scrollPos: window.scrollY
+            };
+
+            if (enVistaGeneral) {
+                estadoAnterior.tipo = 'general';
+            } else if (enCategoria) {
+                estadoAnterior.tipo = 'categoria';
+                estadoAnterior.categoria = categoriaActiva;
+            } else {
+                estadoAnterior.tipo = 'principal';
+            }
+
+            historialVistas.push(estadoAnterior);
+        }
+
+        enVistaGeneral = false;
+        enBusqueda = true;
+        limpiarEstadoBotonesVista('');
+        terminoBusqueda = t;
+        tipoBusquedaActiva = busquedaTextoLensActiva ? 'lens' : 'manual';
+        enSoloImagen = false;
+        enCategoria = false;
+        categoriaActiva = '';
+        enSeleccionCategoria = false;
+        salirModoMoverSiNecesario();
+        actualizarBotonesCategoria();
+
+        // 🔹 MOSTRAR el botón "Atrás" en búsqueda
+        document.getElementById('contenedorBotonAtras').style.display = 'block';
+
+        zonaAgregar.classList.add('d-none');
+        mostrarBotonSubirAbajo(false);
+
+        const { data: dataCruda } = await supabase.from('ca').select('*').order('id');
+        const data = await limpiarTarjetasVacias(dataCruda);
+
+        const resultados = data.filter(ca => {
+            if (!ca.nombre) return false;
+            if (esSoloVisibleEnOtros(ca.categoria)) return false;
+            const nombre = ca.nombre.toLowerCase();
+            return nombre.includes(t);
+        });
+
+        zonaBuscar.classList.remove('d-none');
+
+        // 🔹 Si no hay resultados
+        if (resultados.length === 0) {
+            resultadoTexto.style.display = 'block';
+            resultadoTexto.classList.remove('forzar-oculto');
+            resultadoTexto.style.display = 'block';
+            resultadoTexto.textContent = '❌ No se encontraron coincidencias.';
+            caContainer.classList.remove('vista-general');
+            caContainer.innerHTML = `
+        <div class="busqueda-vacia-contenedor">
+            <div class="busqueda-vacia-tarjeta">
+                <img src="https://i.ibb.co/ZzzJKDTv/h2.png">
+        <h4>🔍 No se encontraron resultados</h4>
+                <p>Intenta con otro nombre o revisa la ortografía.</p>
+            </div>
+        </div>
+    `;
+            actualizarContador(0);
+            btnArriba.style.display = 'none';
+            return;
+        }
+        // 🔹 Si hay resultados, muestra la cantidad encontrada
+        resultadoTexto.classList.remove('forzar-oculto');
+        resultadoTexto.style.display = 'block';
+        resultadoTexto.textContent = `✅ Se encontraron ${resultados.length} coincidencia${resultados.length > 1 ? 's' : ''}.`;
+
+        renderCA(resultados, false);
+
+        requestAnimationFrame(() => {
+            const barra = document.getElementById('barraSuperior');
+            const barraVistas = document.querySelector('.barra-vistas');
+            const alturaBarra = barra ? barra.offsetHeight : 0;
+            const alturaBarraVistas = barraVistas ? barraVistas.offsetHeight : 0;
+            const destino = caContainer.offsetTop - alturaBarra - alturaBarraVistas - 8;
+            window.scrollTo({ top: Math.max(0, destino), behavior: 'auto' });
+        });
+    };
+
+
+    window.irVistaGeneral = async () => {
+        cerrarLensCamara();
+        salirModoMoverSiNecesario();
+
+        // 🔹 Guardar de dónde veníamos para que "Atrás" sí funcione
+        if (!restaurandoVista && !enVistaGeneral) {
+            historialVistas.push({
+                tipo: enBusqueda ? 'busqueda' : (enCategoria ? 'categoria' : 'principal'),
+                categoria: categoriaActiva,
+                termino: terminoBusqueda,
+                scrollPos: window.scrollY
+            });
+        }
+
+        document.getElementById('btnDescargarExcel').style.display = 'none';
+        document.getElementById('contenedorBotonAtras').style.display = 'block';
+        const tituloGeneral = document.getElementById('resultadoBusqueda');
+        tituloGeneral.classList.remove('forzar-oculto');
+        tituloGeneral.style.display = 'block';
+        tituloGeneral.textContent = 'Vista General';
+        document.getElementById('inputBuscar').value = '';
+        localStorage.removeItem('ultimaBusqueda');
+
+        // 🔹 PRIMERO: Limpiar variables de estado
+        enVistaGeneral = true;
+        limpiarEstadoBotonesVista('general');
+        enBusqueda = false;
+        enSoloImagen = false;
+        enCategoria = false;
+        categoriaActiva = '';
+        enSeleccionCategoria = false;
+        salirModoMoverSiNecesario();
+        terminoBusqueda = '';
+
+        // 🔹 SEGUNDO: Actualizar la interfaz (botones)
+        actualizarBotonesCategoria();
+
+        // 🔹 TERCERO: Mostrar elementos visuales
+        zonaBuscar.classList.add('d-none');
+        zonaAgregar.classList.add('d-none');
+        caContainer.classList.add('vista-general');
+
+        // 🔹 CLAVE: borrar de inmediato las tarjetas anteriores (con logo/categoria)
+        // para que NO se vean ni un instante mientras llega la nueva data
+        caContainer.innerHTML = '';
+
+        // 🔹 CLAVE: ocultar de inmediato el botón "Subir imagen" de abajo,
+        // para que no se vea colgando mientras carga la nueva vista
+        document.getElementById('zonaAgregarAbajo').classList.add('d-none');
+
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+
+        const btnAbajo = document.getElementById('btnAbajo');
+        const cabecera = document.getElementById('contenedorCabecera');
+        if (btnAbajo && cabecera) {
+            btnAbajo.classList.remove('d-none');
+            btnAbajo.classList.add('btn-posicion-cabecera');
+            cabecera.appendChild(btnAbajo);
+        }
+
+        const { data } = await supabase.from('ca').select('*').order('id');
+        if (data) {
+            const limpios = await limpiarTarjetasVacias(data);
+            renderCA(limpios.filter(ca => !esSoloVisibleEnOtros(ca.categoria)), true);
+        }
+    };
+    window.irVistaPrincipal = async () => {
+        cerrarLensCamara();
+        salirModoMoverSiNecesario();
+        // 🔹 SI YA ESTÁS EN PÁGINA PRINCIPAL, NO HACER NADA
+        if (!enVistaGeneral && !enBusqueda && !enSoloImagen && !enCategoria) {
+            limpiarEstadoBotonesVista('principal');
+            const resultado = document.getElementById('resultadoBusqueda');
+            resultado.style.display = 'block';
+            resultado.textContent = 'General';
+            subirInicioPrincipal();
+            return;
+        }
+        // 🔹 Mostrar botón Excel
+        document.getElementById('btnDescargarExcel').style.display = 'inline-block';
+        // Limpiar historial al volver a principal
+        historialVistas = [];
+        document.getElementById('contenedorBotonAtras').style.display = 'none';
+        localStorage.removeItem('ultimaBusqueda');
+
+        // 🔹 PRIMERO: Limpiar variables de estado
+        enVistaGeneral = false;
+        enBusqueda = false;
+        enSoloImagen = false;
+        enCategoria = false;
+        categoriaActiva = '';
+        enSeleccionCategoria = false;
+        salirModoMoverSiNecesario();
+        idImagenUnica = null;
+        terminoBusqueda = '';
+        inputBuscar.value = '';
+
+        // 🔹 SEGUNDO: Actualizar la interfaz (botones)
+        limpiarEstadoBotonesVista('principal');
+        actualizarBotonesCategoria();
+
+        // 🔹 TERCERO: Mostrar elementos visuales
+        zonaBuscar.classList.remove('d-none');
+        zonaAgregar.classList.remove('d-none');
+        caContainer.classList.remove('vista-general');
+
+        // 🔹 Elimina el botón "Volver a coincidencias" si existe
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+
+        const btnAbajo = document.getElementById('btnAbajo');
+        const zonaOriginal = document.getElementById('zonaAgregar');
+
+        if (btnAbajo) {
+            btnAbajo.classList.remove('d-none');
+            btnAbajo.classList.remove('btn-posicion-cabecera');
+            if (zonaOriginal) zonaOriginal.prepend(btnAbajo);
+        }
+
+        // 🔹 Si la caché está vacía, recarga desde Supabase
+        if (cacheCA.length === 0) {
+            const { data } = await supabase.from('ca').select('*').order('id', { ascending: true });
+            if (data) {
+                cacheCA = data;
+                actualizarMapaIndices(cacheCA);
+            }
+        }
+
+        renderCA(cacheCA.filter(ca => !esSoloVisibleEnOtros(ca.categoria)), false);
+        const resultado = document.getElementById('resultadoBusqueda');
+        resultado.classList.remove('forzar-oculto');
+        resultado.style.display = 'block';
+        resultado.textContent = 'General';
+        subirInicioPrincipal();
+    };
+
+    window.iniciarCambioImagen = (id, imagenActual) =>
+        pedirPassword(imagenActual ? 'Cambiar la Imagen Principal' : 'Agregar la Imagen Principal', async () => {
+            const i = document.createElement('input');
+            i.type = 'file';
+            i.accept = 'image/*';
+
+            i.onchange = async () => {
+                const file = i.files[0];
+                if (!file) return;
+
+                const url = await subirImagen(file);
+                if (!url) return;
+
+                // Si estoy viendo el carro solo, cambia la secundaria.
+                // Si estoy en principal/general, cambia la principal.
+                const campo = 'imagen';
+
+                const { error } = await supabase
+                    .from('ca')
+                    .update({ [campo]: url })
+                    .eq('id', id);
+
+                if (error) {
+                    alert("Error al guardar imagen: " + error.message);
+                    return;
+                }
+
+                const index = cacheCA.findIndex(item => item.id === id);
+                if (index !== -1) {
+                    cacheCA[index][campo] = url;
+                }
+
+                await actualizarVistaSegunEstado();
+                mostrarModalSubidaExito();
+            };
+
+            i.click();
+        }, imagenActual);
+    window.iniciarCambioImagen2D = (id, imagenActual) =>
+        pedirPassword(imagenActual ? 'Cambiar la Imagen 3D' : 'Agregar la Imagen 3D', async () => {
+            const i = document.createElement('input');
+            i.type = 'file';
+            i.accept = 'image/*';
+            i.onchange = async () => {
+                const file = i.files[0];
+                if (!file) return;
+
+                const url = await subirImagen(file);
+                if (url) {
+                    const { error } = await supabase
+                        .from('ca')
+                        .update({ imagen2d: url })
+                        .eq('id', id);
+
+                    if (error) {
+                        alert("Error al guardar vista 2D: " + error.message);
+                        return;
+                    }
+
+                    const index = cacheCA.findIndex(item => item.id === id);
+                    if (index !== -1) {
+                        cacheCA[index].imagen2d = url;
+                    }
+
+                    await actualizarVistaSegunEstado();
+                    mostrarModalSubidaExito();
+                }
+            };
+            i.click();
+        }, imagenActual);
+
+    window.iniciarCambioLogo = (id, logoActual) =>
+        pedirPassword(logoActual ? 'Cambiar el Logo' : 'Agregar el Logo', async () => {
+            const i = document.createElement('input');
+            i.type = 'file';
+            i.accept = 'image/*';
+            i.onchange = async () => {
+                const file = i.files[0];
+                if (!file) return;
+
+                const url = await subirImagen(file);
+                if (url) {
+                    const { error } = await guardarCampoCategoria(id, { logo: url });
+
+                    if (error) {
+                        alert("Error al guardar logo: " + error.message);
+                        return;
+                    }
+
+                    await actualizarVistaSegunEstado();
+                    mostrarModalSubidaExito('Logo Cargado Exitosamente');
+                }
+            };
+            i.click();
+        }, logoActual);
+
+    window.eliminarImagenPrincipal = (id, imagenActual) =>
+        pedirPassword('Eliminar la Imagen Principal', () => {
+            idEliminar = id;
+            tipoEliminarPendiente = 'principal';
+            actualizarTextoModalEliminar();
+            modalEliminar.show();
+        }, imagenActual);
+
+    window.eliminarImagen3D = (id, imagenActual) =>
+        pedirPassword('Eliminar la Vista 3D', () => {
+            idEliminar = id;
+            tipoEliminarPendiente = '3d';
+            actualizarTextoModalEliminar();
+            modalEliminar.show();
+        }, imagenActual);
+    window.eliminarLogo = (id, logoActual) =>
+        pedirPassword('Eliminar el Logo', async () => {
+            const { error } = await guardarCampoCategoria(id, { logo: '' });
+
+            if (error) {
+                alert("Error al eliminar logo: " + error.message);
+                return;
+            }
+
+            await actualizarVistaSegunEstado();
+            mostrarModalEstado(
+                '✅ Logo Eliminado',
+                'El logo fue eliminado exitosamente.',
+                '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera-modal">'
+            );
+        }, logoActual);
+
+    window.eliminarTarjetaCompleta = (id, imagenActual) =>
+        pedirPassword('Eliminar esta Tarjeta por Completo', () => {
+            idEliminar = id;
+            tipoEliminarPendiente = 'tarjeta';
+            actualizarTextoModalEliminar();
+            modalEliminar.show();
+        }, imagenActual);
+
+    window.quitarDeCategoria = (id, imagenActual) =>
+        pedirPassword(`Quitar de la Categoria "${nombreCategoria(categoriaActiva)}"`, async () => {
+            const { error } = await guardarCampoCategoria(id, {
+                quitarCategoria: categoriaActiva,
+                orden: null
+            });
+
+            if (error) {
+                alert("Error al quitar categoria: " + error.message);
+                return;
+            }
+
+            await actualizarVistaSegunEstado();
+        }, imagenActual);
+
+    btnConfirmarEliminar.onclick = async () => {
+        const item = cacheCA.find(c => c.id === idEliminar);
+        const tieneVista3D = !!(item && item.imagen2d);
+        const tieneImagenPrincipal = !!(item && item.imagen);
+
+        // 🔹 CASO 1: borrar solo la vista 3D
+        if (tipoEliminarPendiente === '3d') {
+
+            // 👇 NUEVO: si ya no queda imagen principal, no tiene sentido
+            // conservar la tarjeta vacía: se elimina por completo
+            if (!tieneImagenPrincipal) {
+                await supabase.from('ca').delete().eq('id', idEliminar);
+
+                cacheCA = cacheCA.filter(c => c.id !== idEliminar);
+                actualizarMapaIndices(cacheCA);
+                idsCarrusel = idsCarrusel.filter(itemId => itemId !== idEliminar);
+
+                modalEliminar.hide();
+                modalExito.show();
+
+                if (enSoloImagen && idImagenUnica === idEliminar) {
+                    idImagenUnica = null;
+                    if (historialVistas.length > 0) {
+                        await volverAtras();
+                    } else {
+                        await irVistaPrincipal();
+                    }
+                } else {
+                    await actualizarVistaSegunEstado();
+                    window.scrollTo({ top: 0, behavior: 'auto' }); // 👈 NUEVO
+                }
+                return;
+            }
+
+            // Si sí queda imagen principal, la tarjeta se conserva como antes
+            const { error } = await supabase.from('ca').update({ imagen2d: null }).eq('id', idEliminar);
+            if (error) { alert("Error al eliminar vista 3D: " + error.message); return; }
+
+            const index = cacheCA.findIndex(c => c.id === idEliminar);
+            if (index !== -1) cacheCA[index].imagen2d = null;
+
+            modalEliminar.hide();
+            modalExito.show();
+            await actualizarVistaSegunEstado();
+            return;
+        }
+
+        // 🔹 CASO 2: borrar la imagen principal. Si hay vista 3D, esta se
+        //    conserva intacta (NO se copia al campo imagen) para que la
+        //    tarjeta la use como respaldo translúcido, sin fingir que hay principal
+        if (tipoEliminarPendiente === 'principal' && tieneVista3D) {
+            const { error } = await supabase
+                .from('ca')
+                .update({ imagen: null })
+                .eq('id', idEliminar);
+            if (error) { alert("Error al eliminar imagen principal: " + error.message); return; }
+
+            const index = cacheCA.findIndex(c => c.id === idEliminar);
+            if (index !== -1) {
+                cacheCA[index].imagen = null;
+            }
+
+            modalEliminar.hide();
+            modalExito.show();
+
+            if (enSoloImagen && idImagenUnica === idEliminar) {
+                await mostrarSoloCA(idEliminar);
+            } else {
+                await actualizarVistaSegunEstado();
+            }
+            return;
+        }
+
+        // 🔹 CASO 3: no hay vista 3D de respaldo (o eliminación clásica):
+        //    se borra la tarjeta completa, como antes
+        await supabase.from('ca').delete().eq('id', idEliminar);
+
+        cacheCA = cacheCA.filter(item => item.id !== idEliminar);
+
+        actualizarMapaIndices(cacheCA);
+
+        idsCarrusel = idsCarrusel.filter(itemId => itemId !== idEliminar);
+
+        modalEliminar.hide();
+        modalExito.show();
+
+        if (enSoloImagen && idImagenUnica === idEliminar) {
+            idImagenUnica = null;
+
+            if (historialVistas.length > 0) {
+                await volverAtras();
+            } else {
+                await irVistaPrincipal();
+            }
+        } else {
+            await actualizarVistaSegunEstado();
+            window.scrollTo({ top: 0, behavior: 'auto' }); // 👈 NUEVO
+        }
+    };
+
+
+
+    window.solicitarCambioNombre = (id, textarea, nombreAnterior) => {
+        const nuevoTexto = textarea.value.trim();
+        pedirPassword(async () => {
+            if (inputPassword.value === PASSWORD_ADMIN) {
+                const nuevo = nuevoTexto;
+                await supabase.from('ca').update({ nombre: nuevo }).eq('id', id);
+                actualizarVistaSegunEstado();
+
+
+                const modalNombreExito = new bootstrap.Modal(document.getElementById('modalNombreExito'));
+                modalNombreExito.show();
+            } else {
+                textarea.value = nombreAnterior;
+                autoAjustarTextarea(textarea);
+            }
+        });
+
+        const modalEl = document.getElementById('modalPassword');
+        modalEl.addEventListener('hidden.bs.modal', () => {
+            if (inputPassword.value !== PASSWORD_ADMIN) {
+                textarea.value = nombreAnterior;
+                autoAjustarTextarea(textarea);
+            }
+        }, { once: true });
+    };
+    function resaltarTexto(texto, termino) {
+        if (!termino) return texto;
+
+        // Escapar caracteres especiales para regex
+        const terminoEscapado = termino.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const regex = new RegExp(`(${terminoEscapado})`, 'gi');
+
+        return texto.replace(regex, '<span class="highlight">$1</span>');
+    }
+
+    function autoAjustarTextarea(textarea) {
+        textarea.style.height = 'auto';
+        textarea.style.height = (textarea.scrollHeight) + 'px';
+    }
+    window.mostrarSoloCA = async (id) => {
+        salirModoMoverSiNecesario();
+        // Guardar estado actual antes de cambiar
+        if (!enSoloImagen) {
+            // 🔹 Ocultar botón Excel
+            document.getElementById('btnDescargarExcel').style.display = 'none';
+            const estadoAnterior = {
+                scrollPos: window.scrollY
+            };
+
+            if (enVistaGeneral) {
+                estadoAnterior.tipo = 'general';
+            } else if (enBusqueda) {
+                estadoAnterior.tipo = 'busqueda';
+                estadoAnterior.termino = terminoBusqueda;
+            } else if (enCategoria) {
+                estadoAnterior.tipo = 'categoria';
+                estadoAnterior.categoria = categoriaActiva;
+            } else {
+                estadoAnterior.tipo = 'principal';
+            }
+
+            historialVistas.push(estadoAnterior);
+        }
+
+        // 🔹 IMPORTANTE: Guardar el término de búsqueda SIEMPRE que exista
+        if (terminoBusqueda) {
+            localStorage.setItem('ultimaBusqueda', terminoBusqueda);
+        }
+
+        enSoloImagen = true;
+        enVistaGeneral = false;
+        enCategoria = false;
+        enSeleccionCategoria = false;
+        modoMoverCategoria = false;
+        actualizarBotonesCategoria();
+        limpiarEstadoBotonesVista('');
+        idImagenUnica = id;
+
+        // 🔹 Ocultar mensaje de coincidencias SIEMPRE
+        document.getElementById('resultadoBusqueda').style.display = 'none';
+
+        // Mostrar botón Atrás
+        // Mostrar botón Atrás solo si NO hay búsqueda activa
+        const ultimaBusqueda = localStorage.getItem('ultimaBusqueda');
+        if (!ultimaBusqueda || ultimaBusqueda.trim() === '') {
+            document.getElementById('contenedorBotonAtras').style.display = 'block';
+        } else {
+            document.getElementById('contenedorBotonAtras').style.display = 'none';
+        }
+
+        zonaBuscar.classList.remove('d-none');
+        zonaAgregar.classList.add('d-none');
+
+        const btnAbajo = document.getElementById('btnAbajo');
+        if (btnAbajo) {
+            btnAbajo.classList.add('d-none');
+        }
+
+        caContainer.classList.remove('vista-general');
+
+        let data = cacheCA.find(item => item.id === id);
+
+        if (!data) {
+            const resultado = await supabase
+                .from('ca')
+                .select('*')
+                .eq('id', id)
+                .single();
+            data = resultado.data;
+        }
+
+        if (!data) {
+            // El carro ya no existe (fue eliminado): salimos de esta vista
+            enSoloImagen = false;
+            idImagenUnica = null;
+            if (historialVistas.length > 0) {
+                await volverAtras();
+            } else {
+                await irVistaPrincipal();
+            }
+            return;
+        }
+
+        renderCA([data], false);
+
+        agregarBotonAtras();
+
+        requestAnimationFrame(() => {
+            const barra = document.getElementById('barraSuperior');
+            const barraVistas = document.querySelector('.barra-vistas');
+            const alturaBarra = barra ? barra.offsetHeight : 0;
+            const alturaBarraVistas = barraVistas ? barraVistas.offsetHeight : 0;
+            const destino = caContainer.offsetTop - alturaBarra - alturaBarraVistas - 8;
+            window.scrollTo({ top: Math.max(0, destino), behavior: 'auto' });
+        });
+    };
+    function agregarBotonAtras() {
+        // Eliminar botón anterior si existe
+        const btnExistente = document.getElementById('btnVolverBusqueda');
+        if (btnExistente) btnExistente.remove();
+
+        // Obtener término de búsqueda
+        const ultimaBusqueda = localStorage.getItem('ultimaBusqueda');
+        const tieneBusqueda = ultimaBusqueda && ultimaBusqueda.trim() !== '';
+
+        // Solo mostrar si hay búsqueda activa
+        if (!tieneBusqueda) return;
+
+        // 🔹 OCULTAR el botón "Atrás" porque va a aparecer "Volver a Coincidencias"
+        document.getElementById('contenedorBotonAtras').style.display = 'none';
+
+        // Crear nuevo botón
+        const btnAtras = document.createElement('button');
+        btnAtras.id = 'btnVolverBusqueda';
+        btnAtras.className = 'btn btn-secondary mb-3 mt-1 mx-auto d-block';
+        btnAtras.style.cssText = 'padding: 10px 20px; font-weight: bold;';
+        btnAtras.innerHTML = '<i class="bi bi-arrow-left" style="margin-right:6px;"></i> Volver a Coincidencias';
+
+        btnAtras.onclick = async () => {
+            // Restaurar el término en el input de búsqueda
+            document.getElementById('inputBuscar').value = ultimaBusqueda;
+
+            // Restaurar estado de búsqueda
+            enBusqueda = true;
+            enSoloImagen = false;
+            terminoBusqueda = ultimaBusqueda;
+
+            // Ejecutar búsqueda
+            await buscarCA();
+
+            // Limpiar localStorage
+            localStorage.removeItem('ultimaBusqueda');
+        };
+
+        // Insertar el botón debajo del contenedor de búsqueda
+        const zonaBuscar = document.getElementById('zonaBuscar');
+        if (zonaBuscar) {
+            zonaBuscar.parentNode.insertBefore(btnAtras, zonaBuscar.nextSibling);
+        }
+    }
+
+
+
+    window.filtrarCategoria = async (categoria) => {
+        cerrarLensCamara();
+        const categoriaNormalizada = normalizarCategoria(categoria);
+        if (!categoriaNormalizada) {
+            await irVistaPrincipal();
+            return;
+        }
+
+        // Si cambias a OTRA categoría estando en modo mover, sal del modo mover
+        if (enCategoria && categoriaActiva !== categoriaNormalizada) {
+            salirModoMoverSiNecesario();
+        }
+
+        if (!restaurandoVista && !enCategoria && !enSoloImagen) {
+            historialVistas.push({
+                tipo: enVistaGeneral ? 'general' : 'principal',
+                scrollPos: window.scrollY
+            });
+        }
+
+        enCategoria = true;
+        categoriaActiva = categoriaNormalizada;
+        enVistaGeneral = false;
+        enBusqueda = false;
+        enSoloImagen = false;
+        enSeleccionCategoria = false;
+        terminoBusqueda = '';
+        inputBuscar.value = '';
+        limpiarEstadoBotonesVista('');
+
+        document.getElementById('contenedorBotonAtras').style.display = 'block';
+        document.getElementById('resultadoBusqueda').classList.remove('forzar-oculto');
+        document.getElementById('resultadoBusqueda').style.display = 'block';
+        document.getElementById('resultadoBusqueda').innerHTML = `<span class="icono-llanta">🛞</span>${nombreCategoria(categoriaActiva)}`;
+
+        caContainer.classList.remove('vista-general'); // 🔑 asegura salir del estilo compacto de Vista General
+        zonaBuscar.classList.toggle('d-none', esCategoriaOtros(categoriaActiva));
+        zonaAgregar.classList.remove('d-none');
+        actualizarBotonesCategoria();
+        mostrarBotonSubirAbajo(false);
+
+        // 🔹 Solo mostrar el spinner y pedir datos de red si NO hay caché todavía
+        if (cacheCA.length === 0) {
+            mostrarCargandoCategoria(`Cargando ${nombreCategoria(categoriaActiva)}...`);
+
+            const { data } = await supabase
+                .from('ca')
+                .select('*')
+                .order('id', { ascending: true });
+
+            if (!data) return;
+
+            cacheCA = await limpiarTarjetasVacias(data);
+            actualizarMapaIndices(cacheCA);
+        }
+
+        const resultados = ordenarResultadosCategoria(cacheCA.filter(ca =>
+            tieneCategoria(ca.categoria, categoriaActiva) &&
+            (esCategoriaOtros(categoriaActiva) || !esSoloVisibleEnOtros(ca.categoria))
+        ));
+
+        renderCA(resultados, false);
+        // Si estamos en modo mover, configurar arrastre para las tarjetas
+        if (modoMoverCategoria) {
+            document.querySelectorAll('.ca-card').forEach(card => {
+                if (window.setupDragForCard) {
+                    window.setupDragForCard(card);
+                }
+            });
+        }
+        // Asegurar que los botones se actualicen
+        actualizarBotonesCategoria();
+    };
+
+    window.guardarCategoria = (select) => {
+        const id = parseInt(select.dataset.id);
+        const nuevaCategoria = normalizarCategoria(select.value);
+        const categoriaAnterior = select.dataset.old || '';
+
+        if (nuevaCategoria === categoriaAnterior) return;
+
+        select.value = categoriaAnterior;
+
+        pedirPassword(`Cambiar la Categoria a "${nombreCategoria(nuevaCategoria) || 'Sin categoria'}"`, async () => {
+            const { error } = await guardarCampoCategoria(id, {
+                categoria: nuevaCategoria || '',
+                orden: null
+            });
+
+            if (error) {
+                alert("Error al guardar categoria: " + error.message);
+                return;
+            }
+
+            await actualizarVistaSegunEstado();
+        });
+    };
+
+    function actualizarContador(total) {
+        const contador = document.getElementById('contadorCA');
+        if (contador) {
+            contador.innerHTML = ` Total:&nbsp;&nbsp;${total}`;
+        }
+    }
+
+
+
+
+
+
+
+
+    function renderCA(data, esVistaGeneral) {
+        caContainer.innerHTML = '';
+        actualizarContador(data.length);
+        actualizarListaCarrusel(data);
+
+        const fragment = document.createDocumentFragment();
+
+        data.forEach((ca) => {
+            const numero = mapaIndices[ca.id] ?? '';
+            const usarImagen2DComoPrincipal = !ca.imagen && !!ca.imagen2d;
+            const urlImagen = ca.imagen || ca.imagen2d;
+            const logoUrl = logoCategoria(ca.categoria);
+
+            const card = document.createElement('div');
+            card.className = `ca-card ${esVistaGeneral ? 'ca-card-general' : ''} ${enSoloImagen ? 'vista-individual' : ''}`;
+            card.dataset.id = ca.id;
+
+            // Configurar el arrastre para esta tarjeta
+            if (modoMoverCategoria && !enSoloImagen && !esVistaGeneral) {
+                if (window.setupDragForCard) {
+                    window.setupDragForCard(card);
+                }
+            }
+            const img = document.createElement('img');
+            img.className = 'ca-imagen-principal';
+            img.loading = 'lazy';
+            img.src = urlImagen;
+
+            // 🔹 NUEVO: si no hay imagen principal, se muestra la 3D translúcida
+            //    en su lugar, solo para que la tarjeta no se vea vacía
+            if (usarImagen2DComoPrincipal && !enSoloImagen) {
+                img.classList.add('imagen-principal-prestada');
+                img.title = 'Vista previa desde Imagen 3D (aún no hay imagen principal)';
+            }
+
+            // Si estoy viendo un carro solo, muestra la imagen secundaria imagen2d
+            if (enSoloImagen) {
+                aplicarVista2DSiNoEsLogo(img, ca);
+            }
+
+            img.onclick = () => {
+                if (!enSoloImagen && !modoMoverCategoria) mostrarSoloCA(ca.id);
+            };
+
+            if (enSoloImagen && idsCarrusel.length > 1) {
+                let touchInicioX = 0;
+                let touchActualX = 0;
+
+                img.addEventListener('touchstart', (event) => {
+                    touchInicioX = event.changedTouches[0].clientX;
+                    touchActualX = touchInicioX;
+                    img.classList.remove('slide-out-left', 'slide-out-right');
+                    img.style.transition = 'none';
+                }, { passive: true });
+
+                img.addEventListener('touchmove', (event) => {
+                    touchActualX = event.touches[0].clientX;
+                    const diferencia = Math.max(Math.min(touchActualX - touchInicioX, 70), -70);
+                    img.style.transform = `translateX(${diferencia}px)`;
+                }, { passive: true });
+
+                img.addEventListener('touchend', (event) => {
+                    const diferencia = (touchActualX || event.changedTouches[0].clientX) - touchInicioX;
+                    img.style.transition = '';
+
+                    if (Math.abs(diferencia) < 45) {
+                        img.style.transform = '';
+                        return;
+                    }
+
+                    const direccion = diferencia < 0 ? 1 : -1;
+                    img.classList.add(direccion === 1 ? 'slide-out-left' : 'slide-out-right');
+
+                    setTimeout(() => {
+                        cambiarCarrusel(direccion);
+                    }, 240);
+                }, { passive: true });
+            }
+
+            const ocultarNumero = esSoloVisibleEnOtros(ca.categoria);
+            const numeroDiv = document.createElement('div');
+            numeroDiv.className = 'ca-numero';
+            numeroDiv.textContent = numero;
+            if (ocultarNumero) numeroDiv.classList.add('d-none');
+
+            // 👇 En vista individual con imagen 3D, envolvemos la imagen para
+            // poder pegar el cuadrito translúcido en su esquina
+            let mostrandoGeneral = false;
+            if (enSoloImagen && ca.imagen2d && ca.imagen) {
+                // 👆 NUEVO: solo se arma el botón de miniatura si SÍ hay imagen principal
+                const wrapperImagen = document.createElement('div');
+                wrapperImagen.className = 'wrapper-imagen-individual';
+                wrapperImagen.style.order = '1';
+                wrapperImagen.appendChild(img);
+
+                const btnPreviewGeneral = document.createElement('button');
+                btnPreviewGeneral.type = 'button';
+                btnPreviewGeneral.className = 'btn-preview-general';
+                btnPreviewGeneral.title = 'Ver vista general';
+
+                const imgPreview = document.createElement('img');
+                imgPreview.loading = 'lazy';
+                imgPreview.src = ca.imagen;
+                imgPreview.alt = 'Vista general';
+                btnPreviewGeneral.appendChild(imgPreview);
+
+                btnPreviewGeneral.onclick = (event) => {
+                    event.stopPropagation();
+                    mostrandoGeneral = !mostrandoGeneral;
+
+                    if (mostrandoGeneral) {
+                        img.src = ca.imagen;
+                        imgPreview.src = ca.imagen2d;
+                        btnPreviewGeneral.classList.add('mostrando-general');
+                        btnPreviewGeneral.title = 'Volver a la vista 3D';
+                    } else {
+                        img.src = ca.imagen2d;
+                        imgPreview.src = ca.imagen;
+                        btnPreviewGeneral.classList.remove('mostrando-general');
+                        btnPreviewGeneral.title = 'Ver vista general';
+                    }
+                };
+
+                wrapperImagen.appendChild(btnPreviewGeneral);
+                card.appendChild(wrapperImagen);
+            } else if (enSoloImagen && ca.imagen2d) {
+                // 👆 NUEVO: si solo hay 3D (sin principal), se muestra la imagen
+                // grande normal, sin el cuadrito de miniatura
+                const wrapperImagen = document.createElement('div');
+                wrapperImagen.className = 'wrapper-imagen-individual';
+                wrapperImagen.style.order = '1';
+                wrapperImagen.appendChild(img);
+                card.appendChild(wrapperImagen);
+            } else {
+                card.appendChild(img);
+            }
+
+            if (enSoloImagen && idsCarrusel.length > 1) {
+                const indexCarrusel = indiceCarruselActual(ca.id);
+
+                const controlesCarrusel = document.createElement('div');
+                controlesCarrusel.className = 'controles-carrusel';
+
+                const btnAnterior = document.createElement('button');
+                btnAnterior.type = 'button';
+                btnAnterior.className = 'btn-carrusel btn-carrusel-prev';
+                btnAnterior.innerHTML = '&lsaquo;';
+                btnAnterior.onclick = () => cambiarCarrusel(-1);
+
+                const contadorCarrusel = document.createElement('span');
+                contadorCarrusel.className = 'contador-carrusel';
+                contadorCarrusel.textContent = `${indexCarrusel + 1} / ${idsCarrusel.length}`;
+
+                const btnSiguiente = document.createElement('button');
+                btnSiguiente.type = 'button';
+                btnSiguiente.className = 'btn-carrusel btn-carrusel-next';
+                btnSiguiente.innerHTML = '&rsaquo;';
+                btnSiguiente.onclick = () => cambiarCarrusel(1);
+
+                controlesCarrusel.appendChild(btnAnterior);
+                controlesCarrusel.appendChild(contadorCarrusel);
+                controlesCarrusel.appendChild(btnSiguiente);
+
+                card.appendChild(controlesCarrusel);
+            }
+
+            card.appendChild(numeroDiv);
+
+            if (!esVistaGeneral) {
+                const nombreBase = (ca.nombre === 'Sin nombre' ? '' : ca.nombre) || '';
+
+                const textarea = document.createElement('textarea');
+                textarea.className = `form-control form-control-sm nombre-textarea ${(!ca.nombre || ca.nombre === 'Sin nombre') ? 'nombre-placeholder' : ''}`;
+                textarea.dataset.id = ca.id;
+                textarea.dataset.old = formatearParentesis(nombreBase);
+                textarea.placeholder = 'Escribir nombre.';
+                textarea.rows = 1;
+
+                if (enBusqueda && terminoBusqueda) {
+                    const textoResaltado = resaltarTexto(formatearParentesis(nombreBase), terminoBusqueda);
+                    const tempDiv = document.createElement('div');
+                    tempDiv.innerHTML = textoResaltado;
+                    textarea.value = tempDiv.textContent;
+                    textarea.style.color = '#000';
+                    textarea.style.fontWeight = 'bold';
+                    textarea.style.background = '#fff5f5';
+                    if (tipoBusquedaActiva === 'lens') textarea.classList.add('busqueda-lens');
+                } else {
+                    textarea.value = formatearParentesis(nombreBase);
+                }
+
+                textarea.oninput = () => mostrarGuardar(textarea);
+
+                const filaNombre = document.createElement('div');
+                filaNombre.className = 'nombre-logo-fila';
+
+                // Fila nueva: logo + categoria al lado derecho
+                const filaLogoCategoria = document.createElement('div');
+                filaLogoCategoria.className = 'logo-categoria-fila';
+
+                // Primero va el nombre
+                filaNombre.appendChild(textarea);
+
+                if (logoUrl) {
+                    const logo = document.createElement('img');
+                    logo.className = 'ca-logo';
+                    logo.loading = 'lazy';
+                    logo.src = logoUrl;
+                    logo.alt = 'Logo';
+                    logo.title = 'Cambiar logo';
+                    logo.onclick = (event) => {
+                        event.stopPropagation();
+                        iniciarCambioLogo(ca.id, logoUrl);
+                    };
+
+                    filaLogoCategoria.appendChild(logo);
+                } else {
+                    const logoPlaceholder = document.createElement('button');
+                    logoPlaceholder.type = 'button';
+                    logoPlaceholder.className = 'ca-logo-placeholder';
+                    logoPlaceholder.title = 'Agregar logo';
+                    logoPlaceholder.textContent = '+';
+                    logoPlaceholder.onclick = () => iniciarCambioLogo(ca.id);
+
+                    filaLogoCategoria.appendChild(logoPlaceholder);
+                }
+
+                agregarChipsCategoria(filaLogoCategoria, ca.categoria);
+
+                filaNombre.appendChild(filaLogoCategoria);
+                card.appendChild(filaNombre);
+
+
+                const btnGuardar = document.createElement('button');
+                btnGuardar.className = 'btn btn-sm btn-guardar d-none mt-1';
+                btnGuardar.innerHTML = '<i class="bi bi-save-fill"></i> Guardar Nombre';
+                btnGuardar.onclick = () => guardarNombre(btnGuardar);
+                card.appendChild(btnGuardar);
+
+                if (logoUrl) {
+                    const btnEliminarLogo = document.createElement('button');
+                    btnEliminarLogo.className = 'btn btn-sm btn-eliminar-logo';
+                    btnEliminarLogo.textContent = 'Eliminar Logo';
+                    btnEliminarLogo.onclick = () => eliminarLogo(ca.id, logoUrl);
+                    card.appendChild(btnEliminarLogo);
+                }
+
+                const selectCategoria = document.createElement('select');
+                selectCategoria.className = 'form-select form-select-sm categoria-select';
+                selectCategoria.dataset.id = ca.id;
+                selectCategoria.dataset.old = normalizarCategoria(ca.categoria);
+                selectCategoria.innerHTML = `
+                <option value="">Sin categoria</option>
+                ${CATEGORIAS_CA.map(cat => `
+                    <option value="${cat.valor}" ${normalizarCategoria(ca.categoria) === cat.valor ? 'selected' : ''}>
+                        ${cat.nombre}
+                    </option>
+                `).join('')}
+            `;
+                selectCategoria.onchange = () => guardarCategoria(selectCategoria);
+                // Oculto: las categorias se manejan desde el menu y "Agregar existentes".
+
+                // Botón verde: cambia principal o secundaria según dónde estés
+                const filaPrincipal = document.createElement('div');
+                filaPrincipal.className = 'fila-accion-imagen fila-imagen-principal';
+
+                const btnModificar = document.createElement('button');
+                btnModificar.className = 'btn btn-sm btn-modificar' + (ca.imagen ? '' : ' btn-falta-imagen');
+                btnModificar.textContent = ca.imagen ? 'Cambiar Img Principal' : 'Sin Imagen Principal ¿Añadir?';
+                btnModificar.onclick = () => iniciarCambioImagen(ca.id, ca.imagen);
+                filaPrincipal.appendChild(btnModificar);
+
+                if (ca.imagen) {
+                    const btnPapeleraPrincipal = document.createElement('button');
+                    btnPapeleraPrincipal.type = 'button';
+                    btnPapeleraPrincipal.className = 'btn-papelera-imagen';
+                    btnPapeleraPrincipal.title = 'Eliminar Imagen Principal';
+                    btnPapeleraPrincipal.innerHTML = '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera-boton">';
+                    btnPapeleraPrincipal.onclick = () => eliminarImagenPrincipal(ca.id, ca.imagen);
+                    filaPrincipal.appendChild(btnPapeleraPrincipal);
+                }
+
+                card.appendChild(filaPrincipal);
+
+                const filaImagen3D = document.createElement('div');
+                filaImagen3D.className = 'fila-accion-imagen fila-imagen-3d';
+
+                const btnImagen2D = document.createElement('button');
+                btnImagen2D.className = 'btn btn-sm btn-imagen2d' + (ca.imagen2d ? '' : ' btn-falta-imagen');
+                btnImagen2D.textContent = ca.imagen2d ? 'Cambiar Imagen 3D' : 'Sin Imagen 3D ¿Añadir?';
+                btnImagen2D.onclick = () => iniciarCambioImagen2D(ca.id, ca.imagen2d);
+                filaImagen3D.appendChild(btnImagen2D);
+
+                if (ca.imagen2d) {
+                    const btnPapelera3D = document.createElement('button');
+                    btnPapelera3D.type = 'button';
+                    btnPapelera3D.className = 'btn-papelera-imagen';
+                    btnPapelera3D.title = 'Eliminar Vista 3D';
+                    btnPapelera3D.innerHTML = '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera-boton">';
+                    btnPapelera3D.onclick = () => eliminarImagen3D(ca.id, ca.imagen2d);
+                    filaImagen3D.appendChild(btnPapelera3D);
+                }
+
+                card.appendChild(filaImagen3D);
+
+                const btnBorrarTarjeta = document.createElement('button');
+                btnBorrarTarjeta.className = 'btn btn-sm btn-borrar-tarjeta';
+                btnBorrarTarjeta.innerHTML = '<i class="bi bi-trash3-fill"></i> Borrar Tarjeta';
+                btnBorrarTarjeta.title = 'Eliminar esta tarjeta por completo';
+                btnBorrarTarjeta.onclick = () => eliminarTarjetaCompleta(ca.id, ca.imagen || ca.imagen2d);
+                card.appendChild(btnBorrarTarjeta);
+
+                if (enCategoria) {
+                    const btnQuitar = document.createElement('button');
+                    btnQuitar.className = 'btn btn-sm btn-eliminar';
+                    btnQuitar.textContent = 'Quitar';
+                    btnQuitar.title = 'Quitar de esta categoria';
+                    btnQuitar.onclick = () => quitarDeCategoria(ca.id, ca.imagen || ca.imagen2d);
+                    card.appendChild(btnQuitar);
+                }
+
+                setTimeout(() => autoAjustarTextarea(textarea), 0);
+            }
+
+            fragment.appendChild(card);
+        });
+
+        caContainer.appendChild(fragment);
+
+        mostrarBotonSubirAbajo(data.length > 0 && !enVistaGeneral && !enSoloImagen);
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+    function formatearParentesis(texto) {
+        return texto.replace(/\(([^)]*)\)/g, (_, contenido) => {
+            let limpio = contenido.trim().replace(/\s+/g, '\u00A0');
+            return `(\u00A0${limpio}\u00A0)`;
+        });
+    }
+
+    function mostrarBotonSubirAbajo(mostrar) {
+        const zona = document.getElementById('zonaAgregarAbajo');
+        if (!zona) return;
+
+
+        if (enBusqueda || enVistaGeneral || enSoloImagen || enSeleccionCategoria) {
+            zona.classList.add('d-none');
+            return;
+        }
+
+        if (mostrar) {
+            zona.classList.remove('d-none');
+        } else {
+            zona.classList.add('d-none');
+        }
+    }
+
+    window.mostrarGuardar = (textarea) => {
+        autoAjustarTextarea(textarea);
+
+        const boton = textarea.closest('.ca-card')?.querySelector('.btn-guardar');
+        const textoNuevo = textarea.value.trim();
+        const textoViejo = textarea.dataset.old.trim();
+
+        if (!textareaEditando) {
+            textareaEditando = textarea;
+            valorOriginalTextarea = textoViejo;
+        }
+
+
+        const card = textarea.closest('.ca-card');
+        if (card) {
+            const btnLogo = card.querySelector('.btn-logo');
+            const btnModificar = card.querySelector('.btn-modificar');
+            const btnEliminar = card.querySelector('.btn-eliminar');
+
+            if (btnLogo) btnLogo.style.display = 'inline-block';
+            if (btnModificar) btnModificar.style.display = 'inline-block';
+            if (btnEliminar) btnEliminar.style.display = 'inline-block';
+        }
+
+        if (textoNuevo.length > 0) {
+            textarea.classList.remove('nombre-placeholder');
+        } else {
+            textarea.classList.add('nombre-placeholder');
+        }
+
+        if (textoNuevo !== textoViejo) {
+            if (boton) boton.classList.remove('d-none');
+        } else {
+            if (boton) boton.classList.add('d-none');
+        }
+    };
+    window.guardarNombre = (btn) => {
+        const textarea = btn.closest('.ca-card')?.querySelector('.nombre-textarea');
+        if (!textarea) return;
+
+        const id = parseInt(textarea.dataset.id);
+        const nuevoNombre = textarea.value.trim().replace(/\u00A0/g, ' ');
+
+        pedirPassword('Guardar el Nombre', async () => {
+            const { error } = await supabase
+                .from('ca')
+                .update({ nombre: nuevoNombre })
+                .eq('id', id);
+
+            if (!error) {
+                // 🔹 ACTUALIZAR CACHE - ESTO ES LO QUE FALTA
+                const index = cacheCA.findIndex(item => item.id === id);
+                if (index !== -1) {
+                    cacheCA[index].nombre = nuevoNombre;
+                }
+
+                textarea.dataset.old = nuevoNombre;
+                btn.classList.add('d-none');
+                textareaEditando = null;
+                valorOriginalTextarea = '';
+
+                const modalNombreExito = new bootstrap.Modal(
+                    document.getElementById('modalNombreExito')
+                );
+                modalNombreExito.show();
+
+                await actualizarVistaSegunEstado();
+            } else {
+                alert("Error al guardar: " + error.message);
+            }
+        });
+    };
+    async function ejecutarPreservandoScrollAsync(fn) {
+        const cards = Array.from(document.querySelectorAll('.ca-card'));
+        let offsetAntes = 0;
+        let idReferencia = null;
+
+        for (const card of cards) {
+            const rect = card.getBoundingClientRect();
+            if (rect.bottom > 0 && rect.top < window.innerHeight) {
+                offsetAntes = rect.top;
+                idReferencia = card.dataset.id;
+                break;
+            }
+        }
+
+        await fn();
+
+        if (idReferencia) {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    const nuevaReferencia = document.querySelector(`.ca-card[data-id="${idReferencia}"]`);
+                    if (nuevaReferencia) {
+                        const offsetDespues = nuevaReferencia.getBoundingClientRect().top;
+                        const delta = offsetDespues - offsetAntes;
+                        if (delta !== 0) {
+                            window.scrollTo({ top: window.scrollY + delta, behavior: 'auto' });
+                        }
+                    }
+                });
+            });
+        }
+    }
+
+    async function actualizarVistaSegunEstado() {
+        if (enSoloImagen) {
+            const ultimaBusqueda = localStorage.getItem('ultimaBusqueda');
+            if (ultimaBusqueda) {
+                localStorage.setItem('ultimaBusqueda', ultimaBusqueda);
+            }
+
+            await mostrarSoloCA(idImagenUnica);
+        }
+        else if (enCategoria) {
+            await filtrarCategoria(categoriaActiva);
+        }
+        else if (enBusqueda) {
+            await buscarCA();
+        }
+        else if (enVistaGeneral) {
+            await irVistaGeneral();
+        }
+        else {
+            // 🔹 VISTA PRINCIPAL - FORZAR ACTUALIZACIÓN DE CACHE (preservando scroll)
+            await ejecutarPreservandoScrollAsync(async () => {
+                cacheCA = []; // Limpiar cache
+                await cargarCA(true);
+            });
+        }
+    }
+    async function cargarCA(forzarRefresco = false) {
+        if (forzarRefresco || cacheCA.length === 0) {
+            // 👇 Mostrar skeleton mientras carga
+            caContainer.innerHTML = '<div class="skeleton-card"></div>'.repeat(8);
+
+            const { data } = await supabase
+                .from('ca')
+                .select('*')
+                .order('id', { ascending: true });
+
+            if (!data) return;
+
+            cacheCA = await limpiarTarjetasVacias(data);
+
+            actualizarMapaIndices(cacheCA);
+        }
+
+        renderCA(cacheCA.filter(ca => !esSoloVisibleEnOtros(ca.categoria)), false);
+        const resultado = document.getElementById('resultadoBusqueda');
+        resultado.classList.remove('forzar-oculto');
+        resultado.style.display = 'block';
+        resultado.textContent = 'General';
+    }
+    // 🔹 INTERCEPTAR BOTÓN ATRÁS DEL NAVEGADOR
+    function inicializarHistoryAPI() {
+        if (!history.state || !history.state.vista) {
+            history.replaceState({ vista: 'principal' }, '', window.location.href);
+        }
+
+        window.addEventListener('popstate', (event) => {
+            // 🔹 SI ESTÁS EN PÁGINA PRINCIPAL, NO DEJAR SALIR
+            if (!enVistaGeneral && !enBusqueda && !enSoloImagen && !enCategoria && historialVistas.length === 0) {
+                event.preventDefault();
+                history.pushState({ vista: 'principal' }, '', window.location.href);
+                return; // No hace nada, te mantiene en página principal
+            }
+
+            if (historialVistas.length > 0) {
+                event.preventDefault();
+                volverAtras();
+                history.pushState({ vista: 'navegando' }, '', window.location.href);
+            } else {
+                if (enVistaGeneral || enBusqueda || enSoloImagen || enCategoria) {
+                    event.preventDefault();
+                    irVistaPrincipal();
+                    history.pushState({ vista: 'principal' }, '', window.location.href);
+                } else {
+                    event.preventDefault();
+                    history.pushState({ vista: 'principal' }, '', window.location.href);
+                }
+            }
+        });
+    }
+
+    const irVistaGeneralOriginal = window.irVistaGeneral;
+    window.irVistaGeneral = async function () {
+        await irVistaGeneralOriginal();
+        history.pushState({ vista: 'general' }, '', window.location.href);
+    };
+
+    const buscarCAOriginal = window.buscarCA;
+    window.buscarCA = async function () {
+        const estabaEnSeleccion = enSeleccionCategoria;
+        await buscarCAOriginal();
+        if (!estabaEnSeleccion && enBusqueda) {
+            history.pushState({ vista: 'busqueda', termino: terminoBusqueda }, '', window.location.href);
+        }
+    };
+
+    const mostrarSoloCAOriginal = window.mostrarSoloCA;
+    window.mostrarSoloCA = async function (id, desdeCarrusel = false) {
+        await mostrarSoloCAOriginal(id);
+        if (!desdeCarrusel) {
+            history.pushState({ vista: 'soloImagen', id: id }, '', window.location.href);
+        }
+    };
+
+    inicializarHistoryAPI();
+    ajustarAlturaBarraSuperior();
+    ajustarAlturaBarraVistas();
+    window.addEventListener('load', ajustarAlturaBarraSuperior);
+    window.addEventListener('load', ajustarAlturaBarraVistas);
+    window.addEventListener('resize', ajustarAlturaBarraSuperior);
+    window.addEventListener('resize', ajustarAlturaBarraVistas);
+
+    const resizeObserverBarra = new ResizeObserver(() => ajustarAlturaBarraSuperior());
+    const elBarraSuperior = document.getElementById('barraSuperior');
+    if (elBarraSuperior) resizeObserverBarra.observe(elBarraSuperior);
+
+    const resizeObserverBarraVistas = new ResizeObserver(() => ajustarAlturaBarraVistas());
+    const elBarraVistas = document.querySelector('.barra-vistas');
+    if (elBarraVistas) resizeObserverBarraVistas.observe(elBarraVistas);
+    cargarCA();
+    cargarCategorias();
+    // 🔹 Mostrar botón Excel al cargar la página por primera vez
+    document.getElementById('btnDescargarExcel').style.display = 'inline-block';
+
+    // 🔹 NUEVO: cierra cualquier menu desplegable (Categorias, Config, etc.)
+    // en cuanto el usuario desliza/hace scroll en la pantalla, no solo
+    // cuando toca fuera del menu
+    function cerrarDropdownsAlDeslizar() {
+        document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
+            const botonToggle = menu.previousElementSibling;
+            if (botonToggle && window.bootstrap?.Dropdown) {
+                bootstrap.Dropdown.getOrCreateInstance(botonToggle).hide();
+            }
+        });
+    }
+    window.addEventListener('scroll', cerrarDropdownsAlDeslizar, { passive: true });
+    // 🔹 Cierra el menu (Categorias, Config, etc.) apenas el dedo toca
+    // CUALQUIER OTRA parte de la pantalla, sin esperar a soltarlo
+    document.addEventListener('touchstart', (event) => {
+        document.querySelectorAll('.dropdown-menu.show').forEach(menu => {
+            const botonToggle = menu.previousElementSibling;
+            const tocoElBoton = botonToggle && botonToggle.contains(event.target);
+            const tocoElMenu = menu.contains(event.target);
+
+            if (!tocoElBoton && !tocoElMenu && window.bootstrap?.Dropdown) {
+                bootstrap.Dropdown.getOrCreateInstance(botonToggle).hide();
+            }
+        });
+    }, { passive: true, capture: true });
+    function ajustarModalPorTeclado() {
+        const modales = document.querySelectorAll('.modal-dialog-centered');
+        if (!window.visualViewport) return;
+        window.visualViewport.addEventListener('resize', () => {
+            const alturaTeclado = window.innerHeight - window.visualViewport.height;
+            modales.forEach(m => {
+                if (alturaTeclado > 100) m.style.transform = `translateY(-${alturaTeclado / 2}px)`;
+                else m.style.transform = '';
+            });
+        });
+    }
+    ajustarModalPorTeclado();
+
+    // 🔹 Al cargar o cambiar vista, eliminar el botón "Volver a coincidencias"
+    document.addEventListener('DOMContentLoaded', () => {
+        const btnVolver = document.getElementById('btnVolverBusqueda');
+        if (btnVolver) btnVolver.remove();
+        localStorage.removeItem('ultimaBusqueda');
+    });
+
+    const btnArriba = document.getElementById('btnArriba');
+    btnArriba.style.display = 'none';
+
+    window.addEventListener('scroll', () => {
+        const card = document.querySelector('.ca-card');
+        if (!card) return;
+
+        const cardHeight = card.offsetHeight + 16;
+        const columnas =
+            window.innerWidth < 576 ? 2 :
+                window.innerWidth < 992 ? 2 : 4;
+
+        const altura3Filas = cardHeight * 2;
+
+        if (window.scrollY > altura3Filas) {
+            btnArriba.classList.add('mostrar'); // 👈 aparece suavemente
+        } else {
+            btnArriba.classList.remove('mostrar'); // 👈 se oculta suavemente
+        }
+    });
+    window.volverAtras = async () => {
+        if (historialVistas.length === 0) return;
+
+        cerrarLensCamara();
+        const vistaAnterior = historialVistas.pop();
+
+        document.getElementById('inputBuscar').value = '';
+        document.getElementById('resultadoBusqueda').style.display = 'none';
+
+        restaurandoVista = true; // 👈 NUEVO: evita que la función destino re-empuje al historial
+        try {
+            if (vistaAnterior.tipo === 'principal') {
+                await irVistaPrincipal();
+            } else if (vistaAnterior.tipo === 'general') {
+                await irVistaGeneral();
+            } else if (vistaAnterior.tipo === 'busqueda') {
+                terminoBusqueda = vistaAnterior.termino;
+                inputBuscar.value = vistaAnterior.termino;
+                await buscarCA();
+            } else if (vistaAnterior.tipo === 'categoria') {
+                await filtrarCategoria(vistaAnterior.categoria);
+            }
+        } finally {
+            restaurandoVista = false; // 👈 NUEVO
+        }
+
+        if (vistaAnterior.scrollPos !== undefined) {
+            setTimeout(() => {
+                window.scrollTo({ top: vistaAnterior.scrollPos, behavior: 'auto' });
+            }, 200);
+        }
+    };
+    window.volverArriba = () => {
+        window.scrollTo({
+            top: 0,
+            behavior: 'auto'
+        });
+    };
+    window.generarExcel = async function () {
+        let datos = cacheCA.filter(ca => !esSoloVisibleEnOtros(ca.categoria));
+        if (!datos || datos.length === 0) {
+            const { data } = await supabase.from('ca').select('*').order('id', { ascending: true });
+            datos = (data || []).filter(ca => !esSoloVisibleEnOtros(ca.categoria));
+        }
+
+        const payload = datos.map((item, index) => ({
+            numero: mapaIndices[item.id] ?? (index + 1),
+            nombre: item?.nombre && item.nombre !== 'Sin nombre' ? item.nombre : '',
+            imagen: item?.imagen || '',
+            imagen2d: item?.imagen2d || '',
+            logo: logoCategoria(item?.categoria) || ''
+        }));
+
+        modalEnviandoDrive.show();
+        window.addEventListener('beforeunload', avisoSalirDrive);
+
+        try {
+            await fetch('https://script.google.com/macros/s/AKfycbxjoM8xuG9RelmZgmUXkho4slr6A7GdIfiekOKSLRTnBobulvhUA9ezMSkJz3QTUCXVfg/exec', {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify(payload)
+            });
+
+            window.removeEventListener('beforeunload', avisoSalirDrive);
+            modalEnviandoDrive.hide();
+
+            mostrarModalEstado(
+                '✅ La Copia Se Envío  Drive Exitosamente',
+                'La lista se actualizó automáticamente en tu Google Sheets.',
+                '📤'
+            );
+        } catch (err) {
+            window.removeEventListener('beforeunload', avisoSalirDrive);
+            modalEnviandoDrive.hide();
+            alert('❌ Error al enviar a Google Sheets: ' + err.message);
+        }
+    };
+
+    function avisoSalirDrive(e) {
+        e.preventDefault();
+        e.returnValue = '';
+    }
+    document.addEventListener('focusin', (e) => {
+        if (!e.target.classList.contains('nombre-textarea')) return;
+
+        const t = e.target;
+        if (t.value.trim() === '') {
+            t.value = '     (  )';
+            requestAnimationFrame(() => {
+                t.setSelectionRange(0, 0);
+            });
+            autoAjustarTextarea(t);
+        }
+    });
+
+
+
+    let modoEdicion = false;
+
+    // Crear el botón Editar dinámicamente
+    const btnEditar = document.createElement('button');
+    btnEditar.id = 'btnEditar';
+    btnEditar.className = 'btn btn-primary btn-sm btn-config-action';
+    btnEditar.style.cssText = '';
+
+    btnEditar.innerHTML = '<i class="bi bi-pencil-fill" style="margin-right:6px;"></i> Editar';
+
+    const contenedorPrincipal = document.querySelector('.bloque-principal');
+    const contenedorEditarConfig = document.getElementById('contenedorBtnEditar');
+    if (contenedorEditarConfig) {
+        contenedorEditarConfig.appendChild(btnEditar);
+    } else {
+        contenedorPrincipal.prepend(btnEditar);
+    }
+
+    moverBotonesConfig();
+    document.getElementById('barraSuperior')?.classList.remove('cargando-config'); // 👈 NUEVO
+
+
+
+    // 🔹 Evento del botón Editar (solo pide contraseña si no hay edición libre)
+    btnEditar.addEventListener('click', () => {
+        // 🚫 Si la edición libre está activa, este botón NO reacciona
+        if (edicionLibre) {
+            console.log("El botón 'Editar' está deshabilitado porque la Edición Libre está activa.");
+            return; // no hace nada
+        }
+
+        // 🔹 Si la edición libre está bloqueada, funciona normalmente
+        if (!modoEdicion) {
+            pedirPassword('Editar', activarModoEdicion);
+        } else {
+            desactivarModoEdicion();
+        }
+    });
+
+    // 🔹 Evita el "salto" visual al mostrar/ocultar los botones de edición:
+    // guarda la posición de una tarjeta visible antes del cambio y la
+    // recoloca exactamente igual después de que crezcan las tarjetas.
+    function ejecutarPreservandoScroll(fn) {
+        const cards = Array.from(document.querySelectorAll('.ca-card'));
+        let referencia = null;
+        let offsetAntes = 0;
+
+        for (const card of cards) {
+            const rect = card.getBoundingClientRect();
+            if (rect.bottom > 0 && rect.top < window.innerHeight) {
+                referencia = card;
+                offsetAntes = rect.top;
+                break;
+            }
+        }
+
+        fn();
+
+        if (referencia) {
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                    const offsetDespues = referencia.getBoundingClientRect().top;
+                    const delta = offsetDespues - offsetAntes;
+                    if (delta !== 0) {
+                        window.scrollTo({ top: window.scrollY + delta, behavior: 'auto' });
+                    }
+                });
+            });
+        }
+    }
+    // 🔹 Activa el modo edición protegido
+    function activarModoEdicion() {
+        modoEdicion = true;
+        modalPassword.hide();
+
+        btnEditar.innerHTML = '<i class="bi bi-door-open"></i> Salir';
+        btnEditar.classList.remove('btn-primary');
+        btnEditar.classList.add('btn-warning');
+
+        mostrarModalEstado(
+            '🛠️ Modo Edición ACTIVADO',
+            'Ahora puedes Modificar o Eliminar Imágenes.',
+            'Advertencia'
+        );
+
+        ejecutarPreservandoScroll(actualizarInterfazEdicion);
+    }
+
+    // 🔹 Desactiva el modo edición
+    function desactivarModoEdicion() {
+        modoEdicion = false;
+
+        btnEditar.innerHTML = '<i class="bi bi-pencil-fill"></i> Editar';
+        btnEditar.classList.remove('btn-warning');
+        btnEditar.classList.add('btn-primary');
+
+        mostrarModalEstado(
+            '🔒 Modo Edición DESACTIVADO',
+            'Las tarjetas vuelven a mostrarse sin controles de edición.',
+            'Bloqueo Activo'
+        );
+
+        ejecutarPreservandoScroll(actualizarInterfazEdicion);
+    }
+
+
+
+    function actualizarInterfazEdicion() {
+        const textareas = document.querySelectorAll('.nombre-textarea');
+        const placeholdersLogo = document.querySelectorAll('.ca-logo-placeholder');
+
+        const botones = document.querySelectorAll(
+            '.btn-logo, .btn-eliminar-logo, .btn-modificar, .btn-imagen2d, .btn-eliminar, .btn-borrar-tarjeta'
+        );
+        const botonesPapelera = document.querySelectorAll('.btn-papelera-imagen');
+        const botonesCategoriaLista = document.querySelectorAll('.btn-editar-categoria-item');
+
+        const selectsCategoria = document.querySelectorAll('.categoria-select');
+
+        // 👇 NUEVO: en modo edicion, el menu de categorias pasa a 1 columna
+        // para que el nombre + lapiz + papelera de cada categoria tengan
+        // espacio de sobra y no se superpongan
+        document.querySelector('.categorias-grid')?.classList.toggle('edicion-categorias-activa', modoEdicion || edicionLibre);
+
+        const panelCategorias = document.querySelector('.menu-categorias-panel');
+        if (panelCategorias) {
+            const totalItemsMenu = 1 + CATEGORIAS_CA.length; // 1 = boton "Todos"
+            panelCategorias.style.setProperty('--filas-cat', Math.ceil(totalItemsMenu / 2));
+        }
+
+        if (modoEdicion || edicionLibre) {
+            // EN EDICIÓN: mostrar controles
+            textareas.forEach(t => {
+                t.removeAttribute('readonly');
+                t.style.pointerEvents = 'auto';
+                t.classList.remove('bloqueado');
+            });
+
+            placeholdersLogo.forEach(b => {
+                b.style.setProperty('display', 'inline-flex', 'important');
+            });
+
+            botones.forEach(b => {
+                b.style.setProperty('display', 'inline-block', 'important');
+            });
+
+            selectsCategoria.forEach(select => {
+                select.disabled = false;
+                select.style.setProperty('display', 'block', 'important');
+            });
+
+            botonesPapelera.forEach(b => {
+                b.style.setProperty('display', 'flex', 'important');
+            });
+
+            botonesCategoriaLista.forEach(b => {
+                b.style.setProperty('display', 'flex', 'important');
+            });
+
+        } else {
+            // 🔹 NUEVO: revertir cualquier nombre editado que no se haya guardado
+            //    (el botón "Guardar Nombre" seguía visible = había un cambio pendiente)
+            textareas.forEach(t => {
+                const boton = t.closest('.ca-card')?.querySelector('.btn-guardar');
+                if (boton && !boton.classList.contains('d-none')) {
+                    const valorOriginal = t.dataset.old || '';
+                    t.value = valorOriginal;
+                    autoAjustarTextarea(t);
+                    boton.classList.add('d-none');
+
+                    if (!valorOriginal.trim()) {
+                        t.classList.add('nombre-placeholder');
+                    } else {
+                        t.classList.remove('nombre-placeholder');
+                    }
+                }
+            });
+
+            // 🔹 Limpiar cualquier estado global de edición que hubiera quedado activo
+            if (textareaEditando) {
+                textareaEditando = null;
+                valorOriginalTextarea = '';
+            }
+
+            // SIN EDICIÓN: ocultar controles
+            textareas.forEach(t => {
+                t.setAttribute('readonly', true);
+                t.style.pointerEvents = 'none';
+                t.classList.add('bloqueado');
+            });
+
+            placeholdersLogo.forEach(b => {
+                b.style.setProperty('display', 'inline-flex', 'important');
+            });
+
+            botones.forEach(b => {
+                b.style.setProperty('display', 'none', 'important');
+            });
+
+            selectsCategoria.forEach(select => {
+                select.disabled = true;
+                select.style.setProperty('display', 'none', 'important');
+            });
+            botonesPapelera.forEach(b => {
+                b.style.setProperty('display', 'none', 'important');
+            });
+
+            botonesCategoriaLista.forEach(b => {
+                b.style.setProperty('display', 'none', 'important');
+            });
+        }
+
+        actualizarAvisoModoEdicion(); // 👈 NUEVO
+        actualizarVisibilidadCheckMantener(); // 👈 NUEVO: oculta el check en modo edicion
+    }
+
+    function actualizarVisibilidadCheckMantener() {
+        const contenedor = document.querySelector('.check-mantener-vista');
+        if (!contenedor) return;
+        if (modoEdicion || edicionLibre) {
+            contenedor.style.display = 'none';
+        } else {
+            contenedor.style.display = '';
+        }
+    }
+
+    function actualizarAvisoModoEdicion() {
+        const aviso = document.getElementById('avisoModoEdicion');
+        const texto = document.getElementById('textoAvisoEdicion');
+        if (!aviso || !texto) return;
+
+        if (edicionLibre) {
+            aviso.classList.remove('d-none');
+            aviso.classList.add('libre');
+            texto.innerHTML = '<i class="bi bi-fire"></i> Edición Libre Activada';
+        } else if (modoEdicion) {
+            aviso.classList.remove('d-none');
+            aviso.classList.remove('libre');
+            texto.innerHTML = '<i class="bi bi-tools"></i> Modo Edición Activo';
+        } else {
+            aviso.classList.add('d-none');
+        }
+    }
+
+
+
+    // 🔹 Forzar interfaz cada vez que se renderizan las tarjetas
+    const renderCA_original = renderCA;
+    renderCA = function (data, esVistaGeneral) {
+        renderCA_original(data, esVistaGeneral);
+        caContainer.classList.toggle('vista-categoria', enCategoria); // 👈 NUEVO: marca cuando estamos viendo una categoria
+        actualizarInterfazEdicion();
+        actualizarBotonesCategoria(); // 🔑 sincroniza SIEMPRE el botón Mover con el estado real
+    };
+    moverBotonesConfig();
+    // Inicializar el sistema de arrastre
+    initDragSystem();
+    actualizarInterfazEdicion();
+
+    // ✅ REFUERZO: sincroniza modo edición con edición libre sin anular la función original
+    document.addEventListener('edicionLibreCambiada', () => {
+        if (edicionLibre) {
+            modoEdicion = true;
+            btnEditar.innerHTML = '<i class="bi bi-door-open"></i> Salir';
+
+            btnEditar.classList.remove('btn-primary');
+            btnEditar.classList.add('btn-warning');
+            mostrarModalEstado(
+                '🔥 Edición libre PRIORITARIA',
+                'Todas las funciones están desbloqueadas SIN CONTRASEÑA.',
+                'Advertencia'
+            );
+        } else {
+            modoEdicion = false;
+            btnEditar.innerHTML = '<i class="bi bi-pencil-fill"></i> Editar';
+            btnEditar.classList.remove('btn-warning');
+            btnEditar.classList.add('btn-primary');
+        }
+
+        actualizarInterfazEdicion();
+    });
+
+
+
+</script>
+
+
+<div class="modal fade" id="modalPromptModerno" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-moderno">
+            <div class="modal-header border-0">
+                <h5 id="tituloPromptModerno" class="modal-title fw-bold"></h5>
+                <button class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <input id="inputPromptModerno" type="text" class="form-control input-moderno" placeholder="">
+            </div>
+            <div class="modal-footer border-0">
+                <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button id="btnConfirmarPromptModerno" class="btn btn-primary">Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalConfirmModerno" data-bs-backdrop="static">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content modal-moderno">
+            <div class="modal-body text-center p-4">
+                <div id="iconoConfirmModerno" class="mb-3" style="font-size:2.2rem;"><i
+                        class="bi bi-exclamation-triangle-fill text-warning"></i></div>
+                <h5 id="tituloConfirmModerno" class="fw-bold mb-2"></h5>
+                <p id="mensajeConfirmModerno" class="text-muted mb-0"></p>
+            </div>
+            <div class="modal-footer border-0 justify-content-center">
+                <button class="btn btn-secondary px-4" data-bs-dismiss="modal">Cancelar</button>
+                <button id="btnConfirmarConfirmModerno" class="btn btn-danger px-4">Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="modalNombreExito">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-body text-center text-success fw-bold">
+                <i class="bi bi-check-circle-fill"></i> Nombre Guardado Exitosamente
+            </div>
+            <div class="modal-footer justify-content-center">
+                <button class="btn btn-success" data-bs-dismiss="modal">Aceptar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.0/xlsx.full.min.js"></script>
+</body>
+
+</html>

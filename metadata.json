@@ -1,0 +1,6 @@
+{
+  "name": "Nacho Carros",
+  "description": "Aplicación móvil oficial de Nacho Carros HW BD para explorar y gestionar tu colección desde Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

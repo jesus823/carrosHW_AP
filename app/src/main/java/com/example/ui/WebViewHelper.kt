@@ -1,0 +1,566 @@
+package com.example.ui
+
+import android.annotation.SuppressLint
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.os.Message
+import android.provider.MediaStore
+import android.provider.OpenableColumns
+import android.util.Base64
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
+import android.webkit.MimeTypeMap
+import android.webkit.PermissionRequest
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
+import com.example.R
+import java.io.File
+import java.io.FileOutputStream
+import kotlin.math.max
+
+private val IN_APP_HOST_SUFFIXES = listOf(
+    "nachocarroshwbd.vercel.app",
+    "vercel.app",
+    "accounts.google.com",
+    "accounts.youtube.com",
+    "firebaseapp.com",
+    "web.app",
+    "auth0.com",
+    "supabase.co",
+    "github.com"
+)
+
+data class PendingBlobSave(
+    val bytes: ByteArray,
+    val fileName: String
+)
+
+data class StagedUploadItem(
+    val uri: Uri,
+    val displayName: String,
+    val previewBitmap: ImageBitmap?
+)
+
+private class BlobDownloadBridge(
+    private val onBlobReady: (bytes: ByteArray, mimeType: String, fileName: String) -> Unit
+) {
+    @JavascriptInterface
+    fun onBlobData(dataUrl: String, mimeType: String, fileName: String) {
+        val base64Part = dataUrl.substringAfter("base64,", missingDelimiterValue = "")
+        if (base64Part.isNotEmpty()) {
+            val decoded = runCatching { Base64.decode(base64Part, Base64.DEFAULT) }.getOrNull()
+            if (decoded != null) {
+                onBlobReady(decoded, mimeType, fileName)
+            }
+        }
+    }
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+fun createConfiguredWebView(
+    context: Context,
+    onProgress: (Int, Boolean) -> Unit,
+    onStarted: (String?, Boolean) -> Unit,
+    onFinished: (String?, Boolean) -> Unit,
+    onMainError: (String, String) -> Unit,
+    onExternalUrl: (Uri) -> Unit,
+    onShowFileChooser: (ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams?) -> Boolean,
+    onJsDialog: (JsDialogState) -> Unit,
+    onCreatePopup: (Message?) -> Boolean,
+    onDownload: (url: String, userAgent: String, contentDisposition: String, mimeType: String) -> Unit,
+    onBlobExportReady: (bytes: ByteArray, mimeType: String, fileName: String) -> Unit,
+    onWebPermissionRequest: (PermissionRequest) -> Unit,
+    onWebPermissionRequestCanceled: (PermissionRequest?) -> Unit = {}
+): WebView {
+    val webView = WebView(context)
+    webView.layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT
+    )
+    webView.setBackgroundColor(android.graphics.Color.parseColor("#141C29"))
+    webView.isVerticalScrollBarEnabled = true
+    webView.isHorizontalScrollBarEnabled = false
+
+    val cookieManager = CookieManager.getInstance()
+    cookieManager.setAcceptCookie(true)
+    cookieManager.setAcceptThirdPartyCookies(webView, true)
+
+    webView.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
+        allowContentAccess = true
+        allowFileAccess = false
+        useWideViewPort = true
+        loadWithOverviewMode = true
+        setSupportZoom(true)
+        builtInZoomControls = true
+        displayZoomControls = false
+        setSupportMultipleWindows(true)
+        javaScriptCanOpenWindowsAutomatically = true
+        mediaPlaybackRequiresUserGesture = false
+        cacheMode = WebSettings.LOAD_DEFAULT
+        mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        userAgentString = userAgentString
+            .replace("; wv)", ")")
+            .replace("; wv", "")
+    }
+
+    webView.addJavascriptInterface(
+        BlobDownloadBridge(onBlobExportReady),
+        "AndroidBlobBridge"
+    )
+
+    webView.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): Boolean {
+            val uri = request?.url ?: return false
+            return if (shouldKeepInApp(uri)) {
+                false
+            } else {
+                onExternalUrl(uri)
+                true
+            }
+        }
+
+        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+            onStarted(url, view?.canGoBack() == true)
+        }
+
+        override fun onPageFinished(view: WebView?, url: String?) {
+            onFinished(url, view?.canGoBack() == true)
+        }
+
+        override fun onReceivedError(
+            view: WebView?,
+            request: WebResourceRequest?,
+            error: WebResourceError?
+        ) {
+            if (request?.isForMainFrame == true) {
+                val failingUrl = request.url?.toString() ?: APP_HOME_URL
+                val description = error?.description?.toString().orEmpty()
+                onMainError(description, failingUrl)
+            }
+        }
+    }
+
+    webView.webChromeClient = object : WebChromeClient() {
+        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+            onProgress(newProgress, view?.canGoBack() == true)
+        }
+
+        override fun onShowFileChooser(
+            webView: WebView?,
+            filePathCallback: ValueCallback<Array<Uri>>?,
+            fileChooserParams: FileChooserParams?
+        ): Boolean {
+            if (filePathCallback == null) return false
+            return onShowFileChooser(filePathCallback, fileChooserParams)
+        }
+
+        override fun onJsAlert(
+            view: WebView?,
+            url: String?,
+            message: String?,
+            result: JsResult?
+        ): Boolean {
+            if (result == null) return false
+            onJsDialog(JsDialogState.Alert(message.orEmpty(), result))
+            return true
+        }
+
+        override fun onJsConfirm(
+            view: WebView?,
+            url: String?,
+            message: String?,
+            result: JsResult?
+        ): Boolean {
+            if (result == null) return false
+            onJsDialog(JsDialogState.Confirm(message.orEmpty(), result))
+            return true
+        }
+
+        override fun onJsPrompt(
+            view: WebView?,
+            url: String?,
+            message: String?,
+            defaultValue: String?,
+            result: JsPromptResult?
+        ): Boolean {
+            if (result == null) return false
+            onJsDialog(
+                JsDialogState.Prompt(
+                    message = message.orEmpty(),
+                    defaultValue = defaultValue.orEmpty(),
+                    result = result
+                )
+            )
+            return true
+        }
+
+        override fun onCreateWindow(
+            view: WebView?,
+            isDialog: Boolean,
+            isUserGesture: Boolean,
+            resultMsg: Message?
+        ): Boolean {
+            return onCreatePopup(resultMsg)
+        }
+
+        override fun onPermissionRequest(request: PermissionRequest?) {
+            if (request == null) return
+            onWebPermissionRequest(request)
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest?) {
+            onWebPermissionRequestCanceled(request)
+        }
+
+        override fun getDefaultVideoPoster(): Bitmap {
+            return Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
+        }
+    }
+
+    webView.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+        onDownload(url, userAgent, contentDisposition, mimeType)
+    }
+
+    return webView
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+fun createPopupWebView(
+    context: Context,
+    onClose: () -> Unit,
+    onExternalUrl: (Uri) -> Unit
+): WebView {
+    val popup = WebView(context)
+    popup.layoutParams = ViewGroup.LayoutParams(
+        ViewGroup.LayoutParams.MATCH_PARENT,
+        ViewGroup.LayoutParams.MATCH_PARENT
+    )
+    val cookieManager = CookieManager.getInstance()
+    cookieManager.setAcceptCookie(true)
+    cookieManager.setAcceptThirdPartyCookies(popup, true)
+
+    popup.settings.apply {
+        javaScriptEnabled = true
+        domStorageEnabled = true
+        databaseEnabled = true
+        userAgentString = userAgentString
+            .replace("; wv)", ")")
+            .replace("; wv", "")
+    }
+    popup.webViewClient = object : WebViewClient() {
+        override fun shouldOverrideUrlLoading(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): Boolean {
+            val uri = request?.url ?: return false
+            return if (shouldKeepInApp(uri)) {
+                false
+            } else {
+                onExternalUrl(uri)
+                true
+            }
+        }
+    }
+    popup.webChromeClient = object : WebChromeClient() {
+        override fun onCloseWindow(window: WebView?) {
+            onClose()
+        }
+    }
+    return popup
+}
+
+fun shouldKeepInApp(uri: Uri): Boolean {
+    val scheme = uri.scheme?.lowercase() ?: return false
+    if (scheme != "https" && scheme != "http") return false
+    val host = uri.host?.lowercase() ?: return false
+    return IN_APP_HOST_SUFFIXES.any { suffix ->
+        host == suffix || host.endsWith(".$suffix")
+    }
+}
+
+fun openExternalUri(
+    context: Context,
+    uri: Uri,
+    onError: () -> Unit
+) {
+    try {
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    } catch (_: ActivityNotFoundException) {
+        onError()
+    }
+}
+
+fun extractMimeTypes(acceptTypes: Array<String>?): Array<String> {
+    if (acceptTypes.isNullOrEmpty()) return arrayOf("*/*")
+    val parsed = acceptTypes
+        .flatMap { it.split(",") }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { token ->
+            if (token.startsWith(".")) {
+                MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(token.removePrefix("."))
+                    ?: "*/*"
+            } else {
+                token
+            }
+        }
+        .distinct()
+    return if (parsed.isEmpty()) arrayOf("*/*") else parsed.toTypedArray()
+}
+
+fun isImageOnlyAccept(acceptTypes: Array<String>?): Boolean {
+    val mimeTypes = extractMimeTypes(acceptTypes)
+    return mimeTypes.isNotEmpty() && mimeTypes.all { it.lowercase().startsWith("image/") }
+}
+
+fun createGalleryPickIntent(isMultiple: Boolean, chooserTitle: String): Intent {
+    val pickIntent = Intent(Intent.ACTION_PICK).apply {
+        setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (isMultiple) {
+            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        }
+    }
+    return Intent.createChooser(pickIntent, chooserTitle)
+}
+
+fun extractUrisFromIntent(data: Intent?): List<Uri> {
+    if (data == null) return emptyList()
+    val result = mutableListOf<Uri>()
+    val clipData = data.clipData
+    if (clipData != null && clipData.itemCount > 0) {
+        for (i in 0 until clipData.itemCount) {
+            clipData.getItemAt(i)?.uri?.let { result.add(it) }
+        }
+    }
+    if (result.isEmpty()) {
+        data.data?.let { result.add(it) }
+    }
+    return result
+}
+
+private fun resolveDisplayName(context: Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(OpenableColumns.DISPLAY_NAME),
+            null,
+            null,
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) {
+                    cursor.getString(idx)?.takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
+        }
+    }.getOrNull()
+}
+
+private fun resolveDisplayNameExtension(context: Context, uri: Uri): String? {
+    val name = resolveDisplayName(context, uri) ?: return null
+    val dot = name.lastIndexOf('.')
+    if (dot in 1 until name.length - 1) {
+        return name.substring(dot + 1)
+            .lowercase()
+            .filter { it.isLetterOrDigit() }
+            .takeIf { it.isNotBlank() }
+    }
+    return null
+}
+
+private fun decodePreviewImageBitmap(context: Context, uri: Uri, maxSidePx: Int = 720): ImageBitmap? {
+    return runCatching {
+        val resolver = context.contentResolver
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, boundsOpts)
+        }
+        val rawW = boundsOpts.outWidth
+        val rawH = boundsOpts.outHeight
+        if (rawW <= 0 || rawH <= 0) return@runCatching null
+
+        var sampleSize = 1
+        while (max(rawW / sampleSize, rawH / sampleSize) > maxSidePx) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        resolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, decodeOpts)?.asImageBitmap()
+        }
+    }.getOrNull()
+}
+
+fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUploadItem> {
+    if (uris.isEmpty()) return emptyList()
+    val prepared = prepareWebViewUploadUris(context, uris)
+    return prepared.mapIndexed { index, stagedUri ->
+        val sourceUri = uris.getOrNull(index) ?: stagedUri
+        val name = resolveDisplayName(context, sourceUri)
+            ?: stagedUri.lastPathSegment?.substringAfterLast('/')
+            ?: "imagen_${index + 1}"
+        val preview = decodePreviewImageBitmap(context, stagedUri)
+        StagedUploadItem(
+            uri = stagedUri,
+            displayName = name,
+            previewBitmap = preview
+        )
+    }
+}
+
+fun prepareWebViewUploadUris(context: Context, uris: List<Uri>): Array<Uri> {
+    if (uris.isEmpty()) return emptyArray()
+    val uploadsDir = File(context.cacheDir, "uploads").apply { mkdirs() }
+    val cutoffMillis = System.currentTimeMillis() - 60 * 60 * 1000L
+    uploadsDir.listFiles()?.forEach { existing ->
+        if (existing.lastModified() < cutoffMillis) {
+            existing.delete()
+        }
+    }
+
+    val authority = "${context.packageName}.fileprovider"
+    val resolver = context.contentResolver
+    val stamp = System.currentTimeMillis()
+
+    return uris.mapIndexed { index, uri ->
+        val mimeType = resolver.getType(uri)?.lowercase().orEmpty()
+        val isHeic = mimeType == "image/heic" || mimeType == "image/heif"
+
+        val stagedFile = runCatching {
+            if (isHeic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val targetFile = File(uploadsDir, "upload_${stamp}_$index.jpg")
+                val source = ImageDecoder.createSource(resolver, uri)
+                val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    val maxDim = max(info.size.width, info.size.height)
+                    if (maxDim > 2048) {
+                        val sample = max(1, maxDim / 1600)
+                        decoder.setTargetSampleSize(sample)
+                    }
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                }
+                FileOutputStream(targetFile).use { out ->
+                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                }
+                bitmap.recycle()
+                targetFile
+            } else {
+                val extension = resolveDisplayNameExtension(context, uri)
+                    ?: MimeTypeMap.getSingleton()
+                        .getExtensionFromMimeType(mimeType)
+                        ?.takeIf { it.isNotBlank() }
+                    ?: if (mimeType.startsWith("image/") || mimeType.isEmpty()) "jpg" else "bin"
+                val targetFile = File(uploadsDir, "upload_${stamp}_$index.$extension")
+                resolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(targetFile).use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return@runCatching null
+                if (targetFile.length() > 0L) targetFile else {
+                    targetFile.delete()
+                    null
+                }
+            }
+        }.getOrNull()
+
+        if (stagedFile != null) {
+            runCatching { FileProvider.getUriForFile(context, authority, stagedFile) }
+                .getOrDefault(uri)
+        } else {
+            uri
+        }
+    }.toTypedArray()
+}
+
+fun handleWebViewDownload(
+    context: Context,
+    webView: WebView?,
+    url: String,
+    userAgent: String,
+    contentDisposition: String,
+    mimeType: String,
+    onMessage: (String) -> Unit
+) {
+    if (url.startsWith("blob:") || url.startsWith("data:")) {
+        val guessedName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            .ifBlank { "nacho_carros_export" }
+        val escapedUrl = url.replace("'", "\\'")
+        val escapedMime = mimeType.replace("'", "\\'")
+        val escapedName = guessedName.replace("'", "\\'")
+        val js = """
+            (function() {
+                fetch('$escapedUrl')
+                    .then(function(res) { return res.blob(); })
+                    .then(function(blob) {
+                        var reader = new FileReader();
+                        reader.onloadend = function() {
+                            if (window.AndroidBlobBridge && reader.result) {
+                                window.AndroidBlobBridge.onBlobData(reader.result, '$escapedMime', '$escapedName');
+                            }
+                        };
+                        reader.readAsDataURL(blob);
+                    })
+                    .catch(function() {});
+            })();
+        """.trimIndent()
+        webView?.evaluateJavascript(js, null)
+        return
+    }
+
+    runCatching {
+        val fileName = URLUtil.guessFileName(url, contentDisposition, mimeType)
+        val request = DownloadManager.Request(url.toUri()).apply {
+            setMimeType(mimeType)
+            addRequestHeader("User-Agent", userAgent)
+            CookieManager.getInstance().getCookie(url)?.let { cookie ->
+                addRequestHeader("Cookie", cookie)
+            }
+            setTitle(fileName)
+            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+        }
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        onMessage(context.getString(R.string.download_started))
+    }.onFailure {
+        onMessage(context.getString(R.string.download_failed))
+    }
+}
