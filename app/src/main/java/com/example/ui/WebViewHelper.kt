@@ -8,6 +8,8 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -542,11 +544,45 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             }
           }
 
+          function installFastUploadPath() {
+            if (typeof window.optimizarImagen !== 'function' || window.__nachoFastUploadPatched) return;
+            window.__nachoFastUploadPatched = true;
+            var origOpt = window.optimizarImagen;
+            window.optimizarImagen = function(file) {
+              if (!file || !file.type || (file.type !== 'image/jpeg' && file.type !== 'image/webp')) {
+                return origOpt(file);
+              }
+              if (file.size > 0 && file.size <= 750 * 1024 && window.URL && typeof URL.createObjectURL === 'function') {
+                return new Promise(function(resolve) {
+                  var objUrl = URL.createObjectURL(file);
+                  var img = new Image();
+                  img.onload = function() {
+                    var w = img.naturalWidth || img.width || 0;
+                    var h = img.naturalHeight || img.height || 0;
+                    URL.revokeObjectURL(objUrl);
+                    if (w > 0 && h > 0 && w <= 1600 && h <= 1600) {
+                      resolve(file);
+                    } else {
+                      origOpt(file).then(resolve);
+                    }
+                  };
+                  img.onerror = function() {
+                    URL.revokeObjectURL(objUrl);
+                    origOpt(file).then(resolve);
+                  };
+                  img.src = objUrl;
+                });
+              }
+              return origOpt(file);
+            };
+          }
+
           var isRunning = false;
           function ensureMenuEnhancements() {
             if (isRunning) return;
             isRunning = true;
             try {
+              installFastUploadPath();
               syncLayoutAndVisibility();
 
               var existing = document.getElementById(BTN_ID);
@@ -1079,6 +1115,161 @@ fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUp
     }
 }
 
+private const val MAX_UPLOAD_DIMENSION_PX = 1600
+private const val UPLOAD_JPEG_QUALITY = 88
+
+private fun readExifMatrix(resolver: android.content.ContentResolver, uri: Uri): Matrix {
+    val matrix = Matrix()
+    val orientation = runCatching {
+        resolver.openInputStream(uri)?.use { stream ->
+            ExifInterface(stream).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL
+            )
+        }
+    }.getOrNull() ?: ExifInterface.ORIENTATION_NORMAL
+
+    when (orientation) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+        ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+        ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+        ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
+        ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+        ExifInterface.ORIENTATION_TRANSPOSE -> {
+            matrix.postRotate(90f)
+            matrix.preScale(-1f, 1f)
+        }
+        ExifInterface.ORIENTATION_TRANSVERSE -> {
+            matrix.postRotate(270f)
+            matrix.preScale(-1f, 1f)
+        }
+    }
+    return matrix
+}
+
+private fun optimizeStagedImage(
+    resolver: android.content.ContentResolver,
+    uri: Uri,
+    mimeType: String,
+    uploadsDir: File,
+    stamp: Long,
+    index: Int
+): File? {
+    val isHeic = mimeType == "image/heic" || mimeType == "image/heif"
+    val isOptimizable = isHeic ||
+        mimeType == "image/jpeg" ||
+        mimeType == "image/jpg" ||
+        mimeType == "image/webp" ||
+        mimeType == "image/png"
+    if (!isOptimizable) return null
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && isHeic) {
+        val targetFile = File(uploadsDir, "upload_${stamp}_$index.jpg")
+        val source = ImageDecoder.createSource(resolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val maxDim = max(info.size.width, info.size.height)
+            if (maxDim > MAX_UPLOAD_DIMENSION_PX) {
+                val scale = MAX_UPLOAD_DIMENSION_PX.toFloat() / maxDim.toFloat()
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1)
+                )
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        FileOutputStream(targetFile).use { out ->
+            bitmap.compress(Bitmap.CompressFormat.JPEG, UPLOAD_JPEG_QUALITY, out)
+        }
+        bitmap.recycle()
+        return targetFile.takeIf { it.length() > 0L }
+    }
+
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { stream ->
+        BitmapFactory.decodeStream(stream, null, bounds)
+    } ?: return null
+    val rawW = bounds.outWidth
+    val rawH = bounds.outHeight
+    val maxRaw = max(rawW, rawH)
+    if (rawW <= 0 || rawH <= 0 || maxRaw <= MAX_UPLOAD_DIMENSION_PX) {
+        // Already <= 1600px; copy original bytes untouched to avoid double compression.
+        return null
+    }
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        val source = ImageDecoder.createSource(resolver, uri)
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            val maxDim = max(info.size.width, info.size.height)
+            if (maxDim > MAX_UPLOAD_DIMENSION_PX) {
+                val scale = MAX_UPLOAD_DIMENSION_PX.toFloat() / maxDim.toFloat()
+                decoder.setTargetSize(
+                    (info.size.width * scale).toInt().coerceAtLeast(1),
+                    (info.size.height * scale).toInt().coerceAtLeast(1)
+                )
+            }
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        val keepPng = mimeType == "image/png" && bitmap.hasAlpha()
+        val ext = if (keepPng) "png" else "jpg"
+        val targetFile = File(uploadsDir, "upload_${stamp}_$index.$ext")
+        FileOutputStream(targetFile).use { out ->
+            if (keepPng) {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            } else {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, UPLOAD_JPEG_QUALITY, out)
+            }
+        }
+        bitmap.recycle()
+        return targetFile.takeIf { it.length() > 0L }
+    }
+
+    var sampleSize = 1
+    while (maxRaw / sampleSize > MAX_UPLOAD_DIMENSION_PX * 2) {
+        sampleSize *= 2
+    }
+    val decodeOpts = BitmapFactory.Options().apply {
+        inSampleSize = sampleSize
+        inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    val decoded = resolver.openInputStream(uri)?.use { stream ->
+        BitmapFactory.decodeStream(stream, null, decodeOpts)
+    } ?: return null
+
+    val exifMatrix = readExifMatrix(resolver, uri)
+    val rotated = if (!exifMatrix.isIdentity) {
+        Bitmap.createBitmap(decoded, 0, 0, decoded.width, decoded.height, exifMatrix, true)
+            .also { if (it !== decoded) decoded.recycle() }
+    } else {
+        decoded
+    }
+
+    val curMax = max(rotated.width, rotated.height)
+    val finalBmp = if (curMax > MAX_UPLOAD_DIMENSION_PX) {
+        val scale = MAX_UPLOAD_DIMENSION_PX.toFloat() / curMax.toFloat()
+        Bitmap.createScaledBitmap(
+            rotated,
+            (rotated.width * scale).toInt().coerceAtLeast(1),
+            (rotated.height * scale).toInt().coerceAtLeast(1),
+            true
+        ).also { if (it !== rotated) rotated.recycle() }
+    } else {
+        rotated
+    }
+
+    val keepPng = mimeType == "image/png" && finalBmp.hasAlpha()
+    val ext = if (keepPng) "png" else "jpg"
+    val targetFile = File(uploadsDir, "upload_${stamp}_$index.$ext")
+    FileOutputStream(targetFile).use { out ->
+        if (keepPng) {
+            finalBmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        } else {
+            finalBmp.compress(Bitmap.CompressFormat.JPEG, UPLOAD_JPEG_QUALITY, out)
+        }
+    }
+    finalBmp.recycle()
+    return targetFile.takeIf { it.length() > 0L }
+}
+
 fun prepareWebViewUploadUris(context: Context, uris: List<Uri>): Array<Uri> {
     if (uris.isEmpty()) return emptyArray()
     val uploadsDir = File(context.cacheDir, "uploads").apply { mkdirs() }
@@ -1095,26 +1286,9 @@ fun prepareWebViewUploadUris(context: Context, uris: List<Uri>): Array<Uri> {
 
     return uris.mapIndexed { index, uri ->
         val mimeType = resolver.getType(uri)?.lowercase().orEmpty()
-        val isHeic = mimeType == "image/heic" || mimeType == "image/heif"
 
         val stagedFile = runCatching {
-            if (isHeic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val targetFile = File(uploadsDir, "upload_${stamp}_$index.jpg")
-                val source = ImageDecoder.createSource(resolver, uri)
-                val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
-                    val maxDim = max(info.size.width, info.size.height)
-                    if (maxDim > 2048) {
-                        val sample = max(1, maxDim / 1600)
-                        decoder.setTargetSampleSize(sample)
-                    }
-                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-                }
-                FileOutputStream(targetFile).use { out ->
-                    bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
-                }
-                bitmap.recycle()
-                targetFile
-            } else {
+            optimizeStagedImage(resolver, uri, mimeType, uploadsDir, stamp, index) ?: run {
                 val extension = resolveDisplayNameExtension(context, uri)
                     ?: MimeTypeMap.getSingleton()
                         .getExtensionFromMimeType(mimeType)
