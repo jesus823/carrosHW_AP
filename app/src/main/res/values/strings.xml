@@ -38,7 +38,7 @@
     <string name="settings_title">Ajustes</string>
     <string name="settings_current_version">Versión instalada: v%1$s (código %2$d)</string>
     <string name="app_version_badge_format">v%1$s</string>
-    <string name="update_menu_item_label">Actualizar app (v%1$s)</string>
+    <string name="update_menu_item_label">Actualizar app</string>
     <string name="update_card_title">Actualizaciones de la app</string>
     <string name="update_card_subtitle">Descarga e instala nuevas versiones sin usar cable USB y sin perder tus datos.</string>
     <string name="update_check_button">Buscar actualización</string>

@@ -470,10 +470,7 @@ fun WebAppScreen(
                                 pendingWebPermissionRequest = null
                             }
                         },
-                        updateMenuLabel = ctx.getString(
-                            R.string.update_menu_item_label,
-                            BuildConfig.VERSION_NAME
-                        ),
+                        updateMenuLabel = ctx.getString(R.string.update_menu_item_label),
                         onOpenUpdates = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showSettingsDialog = true

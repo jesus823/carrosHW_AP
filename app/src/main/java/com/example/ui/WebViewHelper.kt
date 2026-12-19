@@ -240,20 +240,22 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             btn.style.cssText = [
               'width: 100%',
               'box-sizing: border-box',
-              'min-height: 40px',
-              hasFlexGap ? 'margin-top: 0px' : 'margin-top: 8px',
-              'padding: 10px 12px',
+              'height: 32px',
+              'min-height: 32px',
+              hasFlexGap ? 'margin-top: 0px' : 'margin-top: 7px',
+              'padding: 0 10px',
               'border: 1px solid rgba(255, 255, 255, 0.16)',
               'border-radius: ' + radius,
               'cursor: pointer',
               'display: flex',
               'align-items: center',
               'justify-content: center',
-              'gap: 7px',
+              'gap: 6px',
               'font-family: ' + fontFamily,
-              'font-size: 13px',
+              'font-size: 12px',
               'font-weight: 700',
-              'line-height: 1.2',
+              'line-height: 1',
+              'white-space: nowrap',
               'color: #FFFFFF',
               'background: linear-gradient(135deg, #FF5722 0%, #D84315 100%)',
               'box-shadow: 0 4px 12px rgba(216, 67, 21, 0.35)'
@@ -261,8 +263,8 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
 
             var svgNS = 'http://www.w3.org/2000/svg';
             var svg = document.createElementNS(svgNS, 'svg');
-            svg.setAttribute('width', '17');
-            svg.setAttribute('height', '17');
+            svg.setAttribute('width', '15');
+            svg.setAttribute('height', '15');
             svg.setAttribute('viewBox', '0 0 24 24');
             svg.setAttribute('fill', 'none');
             svg.setAttribute('stroke', 'currentColor');
@@ -301,6 +303,94 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return btn;
           }
 
+          var LAYOUT_STYLE_ID = 'nacho-layout-rules-v2';
+
+          function ensureLayoutStylesheet() {
+            if (document.getElementById(LAYOUT_STYLE_ID)) return;
+            var st = document.createElement('style');
+            st.id = LAYOUT_STYLE_ID;
+            st.textContent = [
+              /* Category view: place Agregar existentes in row 1 col 2 (exact height 31px) and Trasladar in row 2 col 2 */
+              '#zonaAgregar.nacho-cat-layout {',
+              '  grid-template-columns: auto minmax(0, 1fr) auto !important;',
+              '  gap: 6px !important;',
+              '  align-items: center !important;',
+              '}',
+              '#zonaAgregar.nacho-cat-layout > .btn-success {',
+              '  display: none !important;',
+              '}',
+              '#zonaAgregar.nacho-cat-layout #btnAbajo {',
+              '  grid-column: 1 !important;',
+              '  grid-row: 1 !important;',
+              '  justify-self: start !important;',
+              '  margin: 0 !important;',
+              '}',
+              '#zonaAgregar.nacho-cat-layout #btnAgregarExistentes:not(.d-none) {',
+              '  grid-column: 2 !important;',
+              '  grid-row: 1 !important;',
+              '  justify-self: center !important;',
+              '  align-self: center !important;',
+              '  margin: 0 !important;',
+              '  height: 31px !important;',
+              '  min-height: 30px !important;',
+              '  padding: 0 9px !important;',
+              '  line-height: 1 !important;',
+              '  font-size: 11px !important;',
+              '  white-space: nowrap !important;',
+              '  display: inline-flex !important;',
+              '  align-items: center !important;',
+              '  justify-content: center !important;',
+              '}',
+              '#zonaAgregar.nacho-cat-layout #contadorCA {',
+              '  grid-column: 3 !important;',
+              '  grid-row: 1 !important;',
+              '  justify-self: end !important;',
+              '  margin: 0 !important;',
+              '}',
+              '#zonaAgregar.nacho-cat-layout #btnMoverCategoria:not(.d-none) {',
+              '  grid-column: 2 !important;',
+              '  grid-row: 2 !important;',
+              '  justify-self: center !important;',
+              '  align-self: center !important;',
+              '  margin: 2px 0 0 0 !important;',
+              '  height: 31px !important;',
+              '  width: auto !important;',
+              '  min-width: 110px !important;',
+              '  padding: 0 10px !important;',
+              '  line-height: 1 !important;',
+              '  display: inline-flex !important;',
+              '  align-items: center !important;',
+              '  justify-content: center !important;',
+              '  white-space: nowrap !important;',
+              '}',
+              /* Never let Ir al Final wrap or clip in any view */
+              '#btnAbajo {',
+              '  white-space: nowrap !important;',
+              '  width: auto !important;',
+              '  min-width: max-content !important;',
+              '  display: inline-flex !important;',
+              '  align-items: center !important;',
+              '  justify-content: center !important;',
+              '  gap: 4px !important;',
+              '  overflow: visible !important;',
+              '}',
+              '#btnAbajo:not(.btn-posicion-cabecera) {',
+              '  height: 31px !important;',
+              '  padding: 0 8px !important;',
+              '  font-size: 11.5px !important;',
+              '  line-height: 1 !important;',
+              '}',
+              /* Preserve exact v1.8 height of Subir imagen */
+              '#zonaAgregar > .btn-success {',
+              '  height: 31px !important;',
+              '  padding: 0 12px !important;',
+              '  line-height: 1 !important;',
+              '  white-space: nowrap !important;',
+              '}'
+            ].join('\n');
+            (document.head || document.documentElement).appendChild(st);
+          }
+
           function stripAccents(s) {
             var base = norm(s);
             if (base.normalize) {
@@ -324,353 +414,164 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
 
           function isModalOverlayOpen() {
+            if (document.querySelector('.modal.show')) return true;
             var vw = window.innerWidth || 360;
             var vh = window.innerHeight || 640;
-
             var dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
             for (var d = 0; d < dialogs.length; d++) {
               var dlg = dialogs[d];
-              if (!isElementVisible(dlg)) continue;
-              if (dlg.id === BTN_ID) continue;
+              if (!isElementVisible(dlg) || dlg.id === BTN_ID) continue;
               var dr = dlg.getBoundingClientRect();
-              if (dr.width >= vw * 0.4 && dr.height >= vh * 0.25) {
-                return true;
-              }
-            }
-
-            var fixedEls = document.querySelectorAll('div, section, article, aside, main');
-            for (var i = 0; i < fixedEls.length; i++) {
-              var el = fixedEls[i];
-              if (el === document.body || el === document.documentElement) continue;
-              var cs = window.getComputedStyle(el);
-              if (cs.position !== 'fixed') continue;
-              if (cs.display === 'none' || cs.visibility === 'hidden') continue;
-              if (cs.pointerEvents === 'none') continue;
-              if (parseFloat(cs.opacity || '1') <= 0.05) continue;
-              var z = parseInt(cs.zIndex, 10);
-              if (isNaN(z) || z < 5) continue;
-              var r = el.getBoundingClientRect();
-              if (r.width >= vw * 0.45 && r.height >= vh * 0.35) {
-                var txt = stripAccents(el.textContent);
-                if (txt.indexOf('subir imagen') !== -1 && txt.indexOf('ir al final') !== -1) {
-                  continue;
-                }
-                return true;
-              }
+              if (dr.width >= vw * 0.4 && dr.height >= vh * 0.25) return true;
             }
             return false;
           }
 
-          function getCenterCategoryTabText() {
-            var vw = window.innerWidth || 360;
-            var nodes = document.querySelectorAll('button, div, span, a');
-            var bestText = null;
-            var bestScore = Infinity;
-            for (var i = 0; i < nodes.length; i++) {
-              var el = nodes[i];
-              if (!isElementVisible(el)) continue;
-              if (el.children.length > 2) continue;
-              var r = el.getBoundingClientRect();
-              if (r.top < 0 || r.top > 96 || r.height > 58 || r.width < 32 || r.width > vw * 0.45) continue;
-              if (r.left < vw * 0.25 || r.right > vw * 0.78) continue;
-              var t = stripAccents(el.textContent);
-              if (!t || t.length > 32) continue;
-              if (
-                t === 'vista general' ||
-                t === 'pagina principal' ||
-                t === 'categorias' ||
-                t === 'config' ||
-                t.indexOf('coleccion') !== -1 ||
-                t.indexOf('buscar') !== -1
-              ) {
-                continue;
-              }
-              var centerDist = Math.abs(((r.left + r.right) / 2) - (vw / 2));
-              var score = centerDist + r.top * 2;
-              if (score < bestScore) {
-                bestScore = score;
-                bestText = t;
-              }
-            }
-            return bestText;
-          }
+          function syncLayoutAndVisibility() {
+            ensureLayoutStylesheet();
 
-          function isUrlOnMainPage() {
-            var path = (window.location.pathname || '/').toLowerCase();
-            var hash = (window.location.hash || '').toLowerCase();
-            if (path !== '/' && path !== '/index.html') return false;
-            if (hash && hash !== '#' && hash !== '#/' && hash !== '#principal' && hash !== '#home') {
-              return false;
-            }
-            return true;
-          }
+            var caContainer = document.getElementById('ca-container');
+            var zonaAgregar = document.getElementById('zonaAgregar');
+            var zonaAgregarAbajo = document.getElementById('zonaAgregarAbajo');
+            var btnAbajo = document.getElementById('btnAbajo');
+            var btnAgg = document.getElementById('btnAgregarExistentes');
+            var btnMover = document.getElementById('btnMoverCategoria');
+            var btnPrincipal = document.getElementById('btnPaginaPrincipal');
+            var btnVistaGen = document.getElementById('btnVistaGeneral');
+            var contenedorAtras = document.getElementById('contenedorBotonAtras');
+            var resultado = document.getElementById('resultadoBusqueda');
 
-          function findUploadButtons() {
-            var candidates = document.querySelectorAll('button, a, label, [role="button"]');
-            var hits = [];
-            for (var i = 0; i < candidates.length; i++) {
-              var el = candidates[i];
-              if (el.id === BTN_ID) continue;
-              var t = stripAccents(el.textContent);
-              if (t === 'subir imagen' || (t.indexOf('subir imagen') !== -1 && t.length <= 24)) {
-                hits.push(el);
-              }
+            /* 1. Clear any legacy shifted inline styles from older injected scripts */
+            var oldShifted = document.querySelectorAll('[data-nacho-cat-shifted="true"]');
+            for (var s = 0; s < oldShifted.length; s++) {
+              var se = oldShifted[s];
+              se.style.removeProperty('margin-top');
+              se.style.removeProperty('position');
+              se.style.removeProperty('z-index');
+              se.style.removeProperty('pointer-events');
+              se.removeAttribute('data-nacho-cat-shifted');
+              se.removeAttribute('data-nacho-shift-y');
             }
-            return hits;
-          }
 
-          function detectActiveVistaGeneralFromDom() {
-            var btns = document.querySelectorAll('button, a, [role="button"]');
-            var principalBtn = null;
-            var vistaBtn = null;
-            for (var i = 0; i < btns.length; i++) {
-              var el = btns[i];
-              if (!isElementVisible(el)) continue;
-              var t = stripAccents(el.textContent);
-              if (!principalBtn && t === 'pagina principal') principalBtn = el;
-              if (!vistaBtn && t === 'vista general') vistaBtn = el;
-            }
-            if (!principalBtn || !vistaBtn) return false;
-            var pClass = (principalBtn.className || '').toString().toLowerCase();
-            var vClass = (vistaBtn.className || '').toString().toLowerCase();
-            if (
-              (vClass.indexOf('active') !== -1 || vClass.indexOf('selected') !== -1) &&
-              pClass.indexOf('active') === -1 &&
-              pClass.indexOf('selected') === -1
-            ) {
-              return true;
-            }
-            if (vistaBtn.getAttribute('aria-pressed') === 'true' || vistaBtn.getAttribute('aria-selected') === 'true') {
-              return true;
-            }
-            var pBg = window.getComputedStyle(principalBtn).backgroundImage || '';
-            var vBg = window.getComputedStyle(vistaBtn).backgroundImage || '';
-            var pCol = window.getComputedStyle(principalBtn).backgroundColor || '';
-            var vCol = window.getComputedStyle(vistaBtn).backgroundColor || '';
-            function isTealLike(str) {
-              var m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g);
-              if (!m) return false;
-              for (var k = 0; k < m.length; k++) {
-                var nums = m[k].match(/\d+/g);
-                if (!nums || nums.length < 3) continue;
-                var r = parseInt(nums[0], 10);
-                var g = parseInt(nums[1], 10);
-                var b = parseInt(nums[2], 10);
-                if (g - r > 35 && g >= 110) return true;
-              }
-              return false;
-            }
-            var pActive = isTealLike(pBg + ' ' + pCol);
-            var vActive = isTealLike(vBg + ' ' + vCol);
-            if (vActive && !pActive) return true;
-            if (pActive && !vActive) return false;
-            return null;
-          }
+            var isVistaGeneral = !!(caContainer && caContainer.classList.contains('vista-general'));
+            var isSelectionMode = !!document.querySelector('.ca-card-seleccion, #btnCancelarSeleccion');
+            var isZonaAgregarHidden = !zonaAgregar || zonaAgregar.classList.contains('d-none');
+            var hasCategoryButtons = !!((btnAgg && !btnAgg.classList.contains('d-none')) || (btnMover && !btnMover.classList.contains('d-none')));
+            var isCategoryClass = !!(caContainer && caContainer.classList.contains('vista-categoria'));
+            var isCategoryMode = !isVistaGeneral && !isSelectionMode && !isZonaAgregarHidden && (isCategoryClass || hasCategoryButtons);
+            var isAtrasVisible = !!(contenedorAtras && window.getComputedStyle(contenedorAtras).display !== 'none');
+            var resText = resultado ? stripAccents(resultado.textContent) : '';
+            var isGeneralText = (!resText || resText === 'general');
+            var isCatMenuOpen = !!document.querySelector('.menu-categorias-panel.show');
+            var isModalOpen = isModalOverlayOpen();
+            var isVistaGenActiveBtn = !!(btnVistaGen && btnVistaGen.classList.contains('vista-activa'));
+            var isPrincipalActiveBtn = !!(btnPrincipal && btnPrincipal.classList.contains('vista-activa'));
 
-          function updateUploadButtonVisibility() {
-            var uploadButtons = findUploadButtons();
-            if (uploadButtons.length === 0) return;
-
-            var urlMain = isUrlOnMainPage();
-            var centerText = getCenterCategoryTabText();
-            var centerIsGeneral = (centerText === null || centerText === 'general');
-            var modalOpen = isModalOverlayOpen();
-            var domVistaActive = detectActiveVistaGeneralFromDom();
-
-            if (domVistaActive === true) {
-              window.__nachoViewMode = 'vista_general';
-            } else if (domVistaActive === false && centerIsGeneral && !modalOpen && urlMain) {
-              if (window.__nachoViewMode === 'vista_general') {
-                window.__nachoViewMode = 'principal';
+            /* 2. CRITICAL FIX: when switching Vista general -> Category (or back to Principal),
+                  the site forgets to move #btnAbajo back from #contenedorCabecera into #zonaAgregar! */
+            if (!isVistaGeneral && !isSelectionMode && zonaAgregar && !isZonaAgregarHidden && btnAbajo) {
+              if (btnAbajo.parentElement !== zonaAgregar) {
+                btnAbajo.classList.remove('btn-posicion-cabecera');
+                btnAbajo.classList.remove('d-none');
+                zonaAgregar.prepend(btnAbajo);
+              } else if (btnAbajo.classList.contains('btn-posicion-cabecera')) {
+                btnAbajo.classList.remove('btn-posicion-cabecera');
               }
             }
 
-            if (centerText !== null && centerText !== 'general') {
-              window.__nachoViewMode = 'category';
-            } else if (centerText === 'general' && domVistaActive === false) {
-              window.__nachoViewMode = 'principal';
+            /* 3. Clean CSS Grid placement in category views (no negative margins, exact 31px heights) */
+            if (zonaAgregar) {
+              var shouldUseCatLayout = isCategoryMode;
+              if (shouldUseCatLayout && !zonaAgregar.classList.contains('nacho-cat-layout')) {
+                zonaAgregar.classList.add('nacho-cat-layout');
+              } else if (!shouldUseCatLayout && zonaAgregar.classList.contains('nacho-cat-layout')) {
+                zonaAgregar.classList.remove('nacho-cat-layout');
+              }
             }
 
-            var mode = window.__nachoViewMode || 'principal';
-            var catOpen = window.__nachoCatMenuOpen === true;
-            var shouldShow = urlMain && centerIsGeneral && !modalOpen && !catOpen && mode === 'principal';
+            /* 4. Show "Subir imagen" ONLY on the main page (Página principal + General) */
+            var isPrincipalMode = !isVistaGeneral &&
+                                  !isVistaGenActiveBtn &&
+                                  !isSelectionMode &&
+                                  !isZonaAgregarHidden &&
+                                  !isCategoryMode &&
+                                  !isAtrasVisible &&
+                                  isGeneralText &&
+                                  !isModalOpen &&
+                                  !isCatMenuOpen &&
+                                  (isPrincipalActiveBtn || (!isCategoryClass && !isVistaGenActiveBtn));
 
-            for (var i = 0; i < uploadButtons.length; i++) {
-              var btn = uploadButtons[i];
+            var topUploadBtns = zonaAgregar ? zonaAgregar.querySelectorAll('.btn-success') : [];
+            for (var i = 0; i < topUploadBtns.length; i++) {
+              var btn = topUploadBtns[i];
+              if (btn.id === BTN_ID) continue;
+              var t = stripAccents(btn.textContent);
+              if (t.indexOf('subir imagen') === -1) continue;
               var isHidden = btn.getAttribute('data-nacho-upload-hidden') === 'true';
-              if (shouldShow && isHidden) {
+              if (isPrincipalMode) {
+                if (isHidden) {
+                  btn.style.removeProperty('visibility');
+                  btn.style.removeProperty('pointer-events');
+                  btn.style.removeProperty('opacity');
+                  btn.removeAttribute('data-nacho-upload-hidden');
+                }
+              } else if (!isCategoryMode) {
+                if (!isHidden) {
+                  btn.style.setProperty('visibility', 'hidden', 'important');
+                  btn.style.setProperty('pointer-events', 'none', 'important');
+                  btn.style.setProperty('opacity', '0', 'important');
+                  btn.setAttribute('data-nacho-upload-hidden', 'true');
+                }
+              } else if (isHidden) {
                 btn.style.removeProperty('visibility');
                 btn.style.removeProperty('pointer-events');
                 btn.style.removeProperty('opacity');
                 btn.removeAttribute('data-nacho-upload-hidden');
-              } else if (!shouldShow && !isHidden) {
-                btn.style.setProperty('visibility', 'hidden', 'important');
-                btn.style.setProperty('pointer-events', 'none', 'important');
-                btn.style.setProperty('opacity', '0', 'important');
-                btn.setAttribute('data-nacho-upload-hidden', 'true');
+              }
+            }
+
+            if (zonaAgregarAbajo) {
+              var bottomHidden = zonaAgregarAbajo.getAttribute('data-nacho-upload-hidden') === 'true';
+              if (!isPrincipalMode && !bottomHidden) {
+                zonaAgregarAbajo.style.setProperty('display', 'none', 'important');
+                zonaAgregarAbajo.setAttribute('data-nacho-upload-hidden', 'true');
+              } else if (isPrincipalMode && bottomHidden) {
+                zonaAgregarAbajo.style.removeProperty('display');
+                zonaAgregarAbajo.removeAttribute('data-nacho-upload-hidden');
               }
             }
           }
 
-          function findVisibleButtonByText(exactText) {
-            var btns = document.querySelectorAll('button, a, [role="button"]');
-            for (var i = 0; i < btns.length; i++) {
-              var el = btns[i];
-              if (el.id === BTN_ID) continue;
-              if (!isElementVisible(el)) continue;
-              var t = stripAccents(el.textContent);
-              if (t === exactText || (t.indexOf(exactText) !== -1 && t.length <= exactText.length + 10)) {
-                return el;
-              }
-            }
-            return null;
-          }
-
-          function findLowestCommonAncestor(a, b) {
-            var cur = a;
-            var depth = 0;
-            while (cur && cur !== document.body && cur !== document.documentElement && depth < 8) {
-              if (cur.contains(b)) return cur;
-              cur = cur.parentElement;
-              depth++;
-            }
-            return null;
-          }
-
-          function resetCategoryActionAlignment() {
-            var marked = document.querySelectorAll('[data-nacho-cat-shifted="true"]');
-            for (var i = 0; i < marked.length; i++) {
-              var el = marked[i];
-              el.style.removeProperty('margin-top');
-              el.style.removeProperty('position');
-              el.style.removeProperty('z-index');
-              el.style.removeProperty('pointer-events');
-              el.removeAttribute('data-nacho-cat-shifted');
-              el.removeAttribute('data-nacho-shift-y');
-            }
-          }
-
-          function alignCategoryActionButtons() {
-            var aggBtn = findVisibleButtonByText('agregar existentes');
-            var trasBtn = findVisibleButtonByText('trasladar');
-            var irBtn = findVisibleButtonByText('ir al final');
-
-            if (!aggBtn || !irBtn) {
-              resetCategoryActionAlignment();
-              return;
-            }
-
-            // Pick the tightest container holding Agregar existentes + Trasladar (without Ir al Final)
-            var wrapper = aggBtn;
-            if (trasBtn) {
-              var lca = findLowestCommonAncestor(aggBtn, trasBtn);
-              if (lca && !lca.contains(irBtn) && lca !== document.body && lca !== document.documentElement) {
-                wrapper = lca;
-              }
-            }
-            // If wrapper is only wrapping aggBtn closely inside a single-child row div, use parent safely
-            if (wrapper === aggBtn && aggBtn.parentElement && aggBtn.parentElement.children.length === 1 && !aggBtn.parentElement.contains(irBtn)) {
-              wrapper = aggBtn.parentElement;
-            }
-
-            // Make sure it sits cleanly inside the Ir al Final row without overlapping Ir al Final
-            var irRect = irBtn.getBoundingClientRect();
-            var aggRect = aggBtn.getBoundingClientRect();
-            if (irRect.height <= 0 || aggRect.height <= 0) return;
-
-            var irCenterY = irRect.top + (irRect.height / 2);
-            var aggCenterY = aggRect.top + (aggRect.height / 2);
-            var deltaY = Math.round(irCenterY - aggCenterY);
-
-            // Prevent shifting upward further than needed or downward past original flow
-            var prevShift = parseFloat(wrapper.getAttribute('data-nacho-shift-y') || '0');
-            if (isNaN(prevShift)) prevShift = 0;
-
-            var targetShift = prevShift + deltaY;
-            if (targetShift < -140) targetShift = -140;
-            if (targetShift > 0) targetShift = 0;
-
-            if (Math.abs(targetShift - prevShift) > 2 || wrapper.getAttribute('data-nacho-cat-shifted') !== 'true') {
-              wrapper.style.setProperty('position', 'relative', 'important');
-              wrapper.style.setProperty('z-index', '5', 'important');
-              wrapper.style.setProperty('pointer-events', 'auto', 'important');
-              wrapper.style.setProperty('margin-top', targetShift + 'px', 'important');
-              wrapper.setAttribute('data-nacho-cat-shifted', 'true');
-              wrapper.setAttribute('data-nacho-shift-y', String(targetShift));
-            }
-
-            // Tighten vertical spacing between Agregar existentes and Trasladar slightly
-            if (trasBtn && wrapper.contains(trasBtn)) {
-              var newAggRect = aggBtn.getBoundingClientRect();
-              var trasRect = trasBtn.getBoundingClientRect();
-              var gap = trasRect.top - newAggRect.bottom;
-              if (gap > 10 && trasBtn.getAttribute('data-nacho-cat-shifted') !== 'true') {
-                var tightenTarget = trasBtn;
-                if (trasBtn.parentElement && trasBtn.parentElement !== wrapper && trasBtn.parentElement.children.length === 1) {
-                  tightenTarget = trasBtn.parentElement;
-                }
-                tightenTarget.style.setProperty('margin-top', '6px', 'important');
-                tightenTarget.style.setProperty('position', 'relative', 'important');
-                tightenTarget.style.setProperty('z-index', '5', 'important');
-                tightenTarget.setAttribute('data-nacho-cat-shifted', 'true');
-              }
-            }
-          }
-
-          function handleGlobalNavigationClick(e) {
-            var target = e.target;
-            if (!target || target.nodeType !== 1) return;
-            var clickable = target.closest ? target.closest('button, a, label, li, [role="button"], [role="menuitem"], [role="option"]') : target;
-            var el = clickable || target;
-            if (el.id === BTN_ID) return;
-            var t = stripAccents(el.textContent);
-            if (!t) {
-              window.__nachoCatMenuOpen = false;
-              return;
-            }
-
-            if (t === 'vista general' || (t.indexOf('vista general') !== -1 && t.length <= 24)) {
-              window.__nachoViewMode = 'vista_general';
-              window.__nachoCatMenuOpen = false;
-            } else if (t === 'pagina principal' || (t.indexOf('pagina principal') !== -1 && t.length <= 26)) {
-              window.__nachoViewMode = 'principal';
-              window.__nachoCatMenuOpen = false;
-            } else if (t === 'categorias' || (t.indexOf('categorias') !== -1 && t.length <= 20)) {
-              window.__nachoCatMenuOpen = !window.__nachoCatMenuOpen;
-            } else if (window.__nachoCatMenuOpen === true) {
-              if (t === 'general') {
-                window.__nachoViewMode = 'principal';
-              } else if (t !== 'config' && t.length <= 36) {
-                window.__nachoViewMode = 'category';
-              }
-              window.__nachoCatMenuOpen = false;
-            }
-          }
-
+          var isRunning = false;
           function ensureMenuEnhancements() {
-            updateUploadButtonVisibility();
-            alignCategoryActionButtons();
+            if (isRunning) return;
+            isRunning = true;
+            try {
+              syncLayoutAndVisibility();
 
-            var existing = document.getElementById(BTN_ID);
-            var container = findMenuContainer();
-            if (window.__nachoApplyEleganceTheme) {
-              window.__nachoApplyEleganceTheme(container);
-            }
-            if (!container) return;
-
-            styleCambiarFondoButton(container);
-
-            if (existing && existing.parentElement === container) {
-              var span = existing.querySelector('span');
-              if (span && span.textContent !== VERSION_TEXT) {
-                span.textContent = VERSION_TEXT;
+              var existing = document.getElementById(BTN_ID);
+              var container = document.getElementById('contenedorConfigBotones') || findMenuContainer();
+              if (window.__nachoApplyEleganceTheme) {
+                window.__nachoApplyEleganceTheme(container);
               }
-              return;
+              if (!container) return;
+
+              styleCambiarFondoButton(container);
+
+              if (existing && existing.parentElement === container) {
+                var span = existing.querySelector('span');
+                if (span && span.textContent !== VERSION_TEXT) {
+                  span.textContent = VERSION_TEXT;
+                }
+                return;
+              }
+              if (existing && existing.parentElement) {
+                existing.parentElement.removeChild(existing);
+              }
+              container.appendChild(createUpdateButton(container));
+            } finally {
+              isRunning = false;
             }
-            if (existing && existing.parentElement) {
-              existing.parentElement.removeChild(existing);
-            }
-            container.appendChild(createUpdateButton(container));
           }
 
           if (window.__nachoUpdaterMenuInstalled) {
@@ -678,8 +579,6 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return;
           }
           window.__nachoUpdaterMenuInstalled = true;
-          window.__nachoViewMode = 'principal';
-          window.__nachoCatMenuOpen = false;
 
           var timer = null;
           function scheduleCheck(delay) {
@@ -687,24 +586,22 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             timer = setTimeout(function() {
               timer = null;
               ensureMenuEnhancements();
-            }, delay || 60);
+            }, delay || 50);
           }
 
           ensureMenuEnhancements();
-          document.addEventListener('click', function(e) {
-            handleGlobalNavigationClick(e);
-            updateUploadButtonVisibility();
-            scheduleCheck(90);
+          document.addEventListener('click', function() {
+            scheduleCheck(30);
           }, true);
-          window.addEventListener('popstate', function() { scheduleCheck(60); });
-          window.addEventListener('hashchange', function() { scheduleCheck(60); });
+          window.addEventListener('popstate', function() { scheduleCheck(50); });
+          window.addEventListener('hashchange', function() { scheduleCheck(50); });
           if (window.history && !window.__nachoHistoryHooked) {
             window.__nachoHistoryHooked = true;
             var origPush = window.history.pushState;
             if (typeof origPush === 'function') {
               window.history.pushState = function() {
                 var res = origPush.apply(this, arguments);
-                scheduleCheck(60);
+                scheduleCheck(50);
                 return res;
               };
             }
@@ -712,13 +609,15 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             if (typeof origReplace === 'function') {
               window.history.replaceState = function() {
                 var res = origReplace.apply(this, arguments);
-                scheduleCheck(60);
+                scheduleCheck(50);
                 return res;
               };
             }
           }
           if (typeof MutationObserver !== 'undefined' && document.body) {
-            var obs = new MutationObserver(function() { scheduleCheck(80); });
+            var obs = new MutationObserver(function() {
+              if (!isRunning) scheduleCheck(60);
+            });
             obs.observe(document.body, {
               childList: true,
               subtree: true,
