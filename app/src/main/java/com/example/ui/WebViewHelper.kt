@@ -77,6 +77,240 @@ private class BlobDownloadBridge(
     }
 }
 
+private const val TRUSTED_UPDATER_HOST = "nachocarroshwbd.vercel.app"
+
+private class UpdaterMenuBridge(
+    private val webView: WebView,
+    private val onOpenUpdates: () -> Unit
+) {
+    @JavascriptInterface
+    fun openUpdates() {
+        webView.post {
+            val currentUri = webView.url?.toUri()
+            val scheme = currentUri?.scheme?.lowercase()
+            val host = currentUri?.host?.lowercase()
+            if (scheme == "https" && host == TRUSTED_UPDATER_HOST) {
+                onOpenUpdates()
+            }
+        }
+    }
+}
+
+private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) {
+    if (webView == null) return
+    val escapedLabel = buttonLabel
+        .replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace("\r", "")
+        .replace("\n", "")
+    val js = """
+        (function() {
+          var BTN_ID = 'nacho-android-update-btn';
+          var VERSION_TEXT = '$escapedLabel';
+          var KEYWORDS = ['fijar vista', 'cambiar fondo', 'enviar a drive', 'edici\u00f3n libre'];
+
+          function norm(s) {
+            return (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+          }
+
+          function countMatches(text) {
+            var count = 0;
+            for (var i = 0; i < KEYWORDS.length; i++) {
+              if (text.indexOf(KEYWORDS[i]) !== -1) count++;
+            }
+            return count;
+          }
+
+          function isCandidateItem(el) {
+            if (!el || el.nodeType !== 1) return false;
+            var tag = el.tagName;
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'BODY' || tag === 'HTML') return false;
+            if (el.id === BTN_ID) return false;
+            var text = norm(el.textContent);
+            if (!text || text.length > 64) return false;
+            return countMatches(text) === 1;
+          }
+
+          function findMenuContainer() {
+            var selector = 'button, label, a, [role="button"], [role="menuitem"], div, span';
+            var nodes = document.querySelectorAll(selector);
+            var leafHits = [];
+            for (var i = 0; i < nodes.length; i++) {
+              var el = nodes[i];
+              if (!isCandidateItem(el)) continue;
+              var hasMatchingChild = false;
+              var children = el.children;
+              for (var c = 0; c < children.length; c++) {
+                if (isCandidateItem(children[c])) {
+                  hasMatchingChild = true;
+                  break;
+                }
+              }
+              if (!hasMatchingChild) {
+                leafHits.push(el);
+              }
+            }
+            if (leafHits.length < 2) return null;
+
+            var best = null;
+            var bestScore = Infinity;
+            for (var a = 0; a < leafHits.length; a++) {
+              var parent = leafHits[a].parentElement;
+              var depth = 0;
+              while (parent && parent !== document.body && parent !== document.documentElement && depth < 6) {
+                var matches = countMatches(norm(parent.textContent));
+                if (matches >= 2) {
+                  var childCount = parent.children.length;
+                  if (childCount >= 2 && childCount <= 16) {
+                    var len = (parent.textContent || '').length;
+                    var score = depth * 1000 + len;
+                    if (score < bestScore) {
+                      bestScore = score;
+                      best = parent;
+                    }
+                  }
+                  break;
+                }
+                parent = parent.parentElement;
+                depth++;
+              }
+            }
+            return best;
+          }
+
+          function createUpdateButton(container) {
+            var btn = document.createElement('button');
+            btn.id = BTN_ID;
+            btn.type = 'button';
+            btn.setAttribute('data-nacho-updater', 'true');
+
+            var siblingBtn = container.querySelector('button');
+            var radius = '10px';
+            var fontFamily = 'inherit';
+            var fontSize = '14px';
+            if (siblingBtn) {
+              var cs = window.getComputedStyle(siblingBtn);
+              if (cs.borderRadius) radius = cs.borderRadius;
+              if (cs.fontFamily) fontFamily = cs.fontFamily;
+              if (cs.fontSize) fontSize = cs.fontSize;
+            }
+
+            var containerCs = window.getComputedStyle(container);
+            var hasFlexGap = (containerCs.display === 'flex' || containerCs.display === 'grid') &&
+                             containerCs.rowGap && parseFloat(containerCs.rowGap) > 0;
+
+            btn.style.cssText = [
+              'width: 100%',
+              'box-sizing: border-box',
+              'min-height: 40px',
+              hasFlexGap ? 'margin-top: 0px' : 'margin-top: 8px',
+              'padding: 10px 14px',
+              'border: none',
+              'border-radius: ' + radius,
+              'cursor: pointer',
+              'display: flex',
+              'align-items: center',
+              'justify-content: center',
+              'gap: 8px',
+              'font-family: ' + fontFamily,
+              'font-size: ' + fontSize,
+              'font-weight: 700',
+              'line-height: 1.2',
+              'color: #FFFFFF',
+              'background: linear-gradient(135deg, #FF5722 0%, #D84315 100%)',
+              'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25)'
+            ].join(';');
+
+            var svgNS = 'http://www.w3.org/2000/svg';
+            var svg = document.createElementNS(svgNS, 'svg');
+            svg.setAttribute('width', '17');
+            svg.setAttribute('height', '17');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '2.4');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            svg.setAttribute('aria-hidden', 'true');
+
+            var p1 = document.createElementNS(svgNS, 'path');
+            p1.setAttribute('d', 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4');
+            var p2 = document.createElementNS(svgNS, 'polyline');
+            p2.setAttribute('points', '7 10 12 15 17 10');
+            var p3 = document.createElementNS(svgNS, 'line');
+            p3.setAttribute('x1', '12');
+            p3.setAttribute('y1', '15');
+            p3.setAttribute('x2', '12');
+            p3.setAttribute('y2', '3');
+            svg.appendChild(p1);
+            svg.appendChild(p2);
+            svg.appendChild(p3);
+
+            var label = document.createElement('span');
+            label.textContent = VERSION_TEXT;
+
+            btn.appendChild(svg);
+            btn.appendChild(label);
+
+            btn.addEventListener('click', function(e) {
+              e.preventDefault();
+              e.stopPropagation();
+              if (window.AndroidUpdaterBridge && typeof window.AndroidUpdaterBridge.openUpdates === 'function') {
+                window.AndroidUpdaterBridge.openUpdates();
+              }
+            });
+
+            return btn;
+          }
+
+          function ensureUpdateButton() {
+            var existing = document.getElementById(BTN_ID);
+            var container = findMenuContainer();
+            if (!container) return;
+            if (existing && existing.parentElement === container) {
+              var span = existing.querySelector('span');
+              if (span && span.textContent !== VERSION_TEXT) {
+                span.textContent = VERSION_TEXT;
+              }
+              return;
+            }
+            if (existing && existing.parentElement) {
+              existing.parentElement.removeChild(existing);
+            }
+            container.appendChild(createUpdateButton(container));
+          }
+
+          if (window.__nachoUpdaterMenuInstalled) {
+            ensureUpdateButton();
+            return;
+          }
+          window.__nachoUpdaterMenuInstalled = true;
+
+          var timer = null;
+          function scheduleCheck(delay) {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(function() {
+              timer = null;
+              ensureUpdateButton();
+            }, delay || 60);
+          }
+
+          ensureUpdateButton();
+          document.addEventListener('click', function() { scheduleCheck(80); }, true);
+          if (typeof MutationObserver !== 'undefined' && document.body) {
+            var obs = new MutationObserver(function() { scheduleCheck(80); });
+            obs.observe(document.body, {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['style', 'class', 'hidden']
+            });
+          }
+        })();
+    """.trimIndent()
+    webView.evaluateJavascript(js, null)
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 fun createConfiguredWebView(
     context: Context,
@@ -91,7 +325,9 @@ fun createConfiguredWebView(
     onDownload: (url: String, userAgent: String, contentDisposition: String, mimeType: String) -> Unit,
     onBlobExportReady: (bytes: ByteArray, mimeType: String, fileName: String) -> Unit,
     onWebPermissionRequest: (PermissionRequest) -> Unit,
-    onWebPermissionRequestCanceled: (PermissionRequest?) -> Unit = {}
+    onWebPermissionRequestCanceled: (PermissionRequest?) -> Unit = {},
+    updateMenuLabel: String = "",
+    onOpenUpdates: () -> Unit = {}
 ): WebView {
     val webView = WebView(context)
     webView.layoutParams = ViewGroup.LayoutParams(
@@ -131,6 +367,10 @@ fun createConfiguredWebView(
         BlobDownloadBridge(onBlobExportReady),
         "AndroidBlobBridge"
     )
+    webView.addJavascriptInterface(
+        UpdaterMenuBridge(webView, onOpenUpdates),
+        "AndroidUpdaterBridge"
+    )
 
     webView.webViewClient = object : WebViewClient() {
         override fun shouldOverrideUrlLoading(
@@ -152,6 +392,14 @@ fun createConfiguredWebView(
 
         override fun onPageFinished(view: WebView?, url: String?) {
             onFinished(url, view?.canGoBack() == true)
+            val parsed = url?.toUri()
+            if (
+                updateMenuLabel.isNotBlank() &&
+                parsed?.scheme?.lowercase() == "https" &&
+                parsed.host?.lowercase() == TRUSTED_UPDATER_HOST
+            ) {
+                injectHamburgerUpdateButton(view, updateMenuLabel)
+            }
         }
 
         override fun onReceivedError(

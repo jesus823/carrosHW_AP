@@ -92,6 +92,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -102,11 +103,15 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.BuildConfig
 import com.example.R
+import com.example.ui.theme.BorderSteel
 import com.example.ui.theme.MidnightSlate
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.RacingOrange
 import com.example.ui.theme.SilverChrome
+import com.example.updater.AppUpdateViewModel
+import androidx.compose.foundation.BorderStroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -121,6 +126,7 @@ private class PendingImageSourceRequest(
 @Composable
 fun WebAppScreen(
     viewModel: WebAppViewModel = viewModel(),
+    updateViewModel: AppUpdateViewModel = viewModel(),
     onLoadingStateChanged: ((progress: Int, isInitialLoading: Boolean, hasError: Boolean) -> Unit)? = null
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -128,6 +134,8 @@ fun WebAppScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
+
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     var mainWebView by remember { mutableStateOf<WebView?>(null) }
     var popupWebView by remember { mutableStateOf<WebView?>(null) }
@@ -456,6 +464,13 @@ fun WebAppScreen(
                             if (canceled != null && pendingWebPermissionRequest === canceled) {
                                 pendingWebPermissionRequest = null
                             }
+                        },
+                        updateMenuLabel = ctx.getString(
+                            R.string.update_menu_item_label,
+                            BuildConfig.VERSION_NAME
+                        ),
+                        onOpenUpdates = {
+                            showSettingsDialog = true
                         }
                     ).also { webView ->
                         mainWebView = webView
@@ -500,6 +515,29 @@ fun WebAppScreen(
                         }
                     )
                 }
+            }
+
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = ObsidianVoid.copy(alpha = 0.72f),
+                border = BorderStroke(0.75.dp, BorderSteel.copy(alpha = 0.75f)),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 3.dp, end = 104.dp)
+                    .testTag("app_version_badge")
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.app_version_badge_format,
+                        BuildConfig.VERSION_NAME
+                    ),
+                    color = SilverChrome,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 12.sp,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                )
             }
         }
     }
@@ -673,6 +711,13 @@ fun WebAppScreen(
             onDismiss = {
                 cancelPendingFileUpload()
             }
+        )
+    }
+
+    if (showSettingsDialog) {
+        SettingsUpdatesDialog(
+            updateViewModel = updateViewModel,
+            onDismiss = { showSettingsDialog = false }
         )
     }
 }
