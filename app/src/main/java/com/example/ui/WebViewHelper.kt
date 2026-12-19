@@ -512,6 +512,111 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             }
           }
 
+          function findVisibleButtonByText(exactText) {
+            var btns = document.querySelectorAll('button, a, [role="button"]');
+            for (var i = 0; i < btns.length; i++) {
+              var el = btns[i];
+              if (el.id === BTN_ID) continue;
+              if (!isElementVisible(el)) continue;
+              var t = stripAccents(el.textContent);
+              if (t === exactText || (t.indexOf(exactText) !== -1 && t.length <= exactText.length + 10)) {
+                return el;
+              }
+            }
+            return null;
+          }
+
+          function findLowestCommonAncestor(a, b) {
+            var cur = a;
+            var depth = 0;
+            while (cur && cur !== document.body && cur !== document.documentElement && depth < 8) {
+              if (cur.contains(b)) return cur;
+              cur = cur.parentElement;
+              depth++;
+            }
+            return null;
+          }
+
+          function resetCategoryActionAlignment() {
+            var marked = document.querySelectorAll('[data-nacho-cat-shifted="true"]');
+            for (var i = 0; i < marked.length; i++) {
+              var el = marked[i];
+              el.style.removeProperty('margin-top');
+              el.style.removeProperty('position');
+              el.style.removeProperty('z-index');
+              el.style.removeProperty('pointer-events');
+              el.removeAttribute('data-nacho-cat-shifted');
+              el.removeAttribute('data-nacho-shift-y');
+            }
+          }
+
+          function alignCategoryActionButtons() {
+            var aggBtn = findVisibleButtonByText('agregar existentes');
+            var trasBtn = findVisibleButtonByText('trasladar');
+            var irBtn = findVisibleButtonByText('ir al final');
+
+            if (!aggBtn || !irBtn) {
+              resetCategoryActionAlignment();
+              return;
+            }
+
+            // Pick the tightest container holding Agregar existentes + Trasladar (without Ir al Final)
+            var wrapper = aggBtn;
+            if (trasBtn) {
+              var lca = findLowestCommonAncestor(aggBtn, trasBtn);
+              if (lca && !lca.contains(irBtn) && lca !== document.body && lca !== document.documentElement) {
+                wrapper = lca;
+              }
+            }
+            // If wrapper is only wrapping aggBtn closely inside a single-child row div, use parent safely
+            if (wrapper === aggBtn && aggBtn.parentElement && aggBtn.parentElement.children.length === 1 && !aggBtn.parentElement.contains(irBtn)) {
+              wrapper = aggBtn.parentElement;
+            }
+
+            // Make sure it sits cleanly inside the Ir al Final row without overlapping Ir al Final
+            var irRect = irBtn.getBoundingClientRect();
+            var aggRect = aggBtn.getBoundingClientRect();
+            if (irRect.height <= 0 || aggRect.height <= 0) return;
+
+            var irCenterY = irRect.top + (irRect.height / 2);
+            var aggCenterY = aggRect.top + (aggRect.height / 2);
+            var deltaY = Math.round(irCenterY - aggCenterY);
+
+            // Prevent shifting upward further than needed or downward past original flow
+            var prevShift = parseFloat(wrapper.getAttribute('data-nacho-shift-y') || '0');
+            if (isNaN(prevShift)) prevShift = 0;
+
+            var targetShift = prevShift + deltaY;
+            if (targetShift < -140) targetShift = -140;
+            if (targetShift > 0) targetShift = 0;
+
+            if (Math.abs(targetShift - prevShift) > 2 || wrapper.getAttribute('data-nacho-cat-shifted') !== 'true') {
+              wrapper.style.setProperty('position', 'relative', 'important');
+              wrapper.style.setProperty('z-index', '5', 'important');
+              wrapper.style.setProperty('pointer-events', 'auto', 'important');
+              wrapper.style.setProperty('margin-top', targetShift + 'px', 'important');
+              wrapper.setAttribute('data-nacho-cat-shifted', 'true');
+              wrapper.setAttribute('data-nacho-shift-y', String(targetShift));
+            }
+
+            // Tighten vertical spacing between Agregar existentes and Trasladar slightly
+            if (trasBtn && wrapper.contains(trasBtn)) {
+              var newAggRect = aggBtn.getBoundingClientRect();
+              var trasRect = trasBtn.getBoundingClientRect();
+              var gap = trasRect.top - newAggRect.bottom;
+              if (gap > 10 && trasBtn.getAttribute('data-nacho-cat-shifted') !== 'true') {
+                var tightenTarget = trasBtn;
+                if (trasBtn.parentElement && trasBtn.parentElement !== wrapper && trasBtn.parentElement.children.length === 1) {
+                  tightenTarget = trasBtn.parentElement;
+                }
+                tightenTarget.style.setProperty('margin-top', '6px', 'important');
+                tightenTarget.style.setProperty('position', 'relative', 'important');
+                tightenTarget.style.setProperty('z-index', '5', 'important');
+                tightenTarget.setAttribute('data-nacho-cat-shifted', 'true');
+              }
+            }
+          }
+
           function handleGlobalNavigationClick(e) {
             var target = e.target;
             if (!target || target.nodeType !== 1) return;
@@ -544,6 +649,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
 
           function ensureMenuEnhancements() {
             updateUploadButtonVisibility();
+            alignCategoryActionButtons();
 
             var existing = document.getElementById(BTN_ID);
             var container = findMenuContainer();
