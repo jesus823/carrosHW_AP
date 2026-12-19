@@ -653,6 +653,9 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
 
             var existing = document.getElementById(BTN_ID);
             var container = findMenuContainer();
+            if (window.__nachoApplyEleganceTheme) {
+              window.__nachoApplyEleganceTheme(container);
+            }
             if (!container) return;
 
             styleCambiarFondoButton(container);
@@ -725,6 +728,9 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
         })();
     """.trimIndent()
+    if (WebEleganceTheme.ENABLED) {
+        webView.evaluateJavascript(WebEleganceTheme.buildJsInjector(), null)
+    }
     webView.evaluateJavascript(js, null)
 }
 

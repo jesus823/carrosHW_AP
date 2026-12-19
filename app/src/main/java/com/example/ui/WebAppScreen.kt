@@ -87,8 +87,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -133,6 +135,7 @@ fun WebAppScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -472,6 +475,7 @@ fun WebAppScreen(
                             BuildConfig.VERSION_NAME
                         ),
                         onOpenUpdates = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showSettingsDialog = true
                         }
                     ).also { webView ->
@@ -533,9 +537,9 @@ fun WebAppScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = ObsidianVoid.copy(alpha = 0.62f),
-                        border = BorderStroke(0.75.dp, BorderSteel.copy(alpha = 0.65f)),
+                        shape = RoundedCornerShape(7.dp),
+                        color = ObsidianVoid.copy(alpha = 0.78f),
+                        border = BorderStroke(0.75.dp, SilverChrome.copy(alpha = 0.24f)),
                         modifier = Modifier.testTag("app_version_badge")
                     ) {
                         Text(
@@ -543,12 +547,12 @@ fun WebAppScreen(
                                 R.string.app_version_badge_format,
                                 BuildConfig.VERSION_NAME
                             ),
-                            color = SilverChrome,
+                            color = SilverChrome.copy(alpha = 0.94f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
                             lineHeight = 12.sp,
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
@@ -696,6 +700,7 @@ fun WebAppScreen(
         UploadConfirmationDialog(
             items = items,
             onConfirm = {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 val callback = pendingFileCallback
                 pendingFileCallback = null
                 pendingUploadConfirmation = null
