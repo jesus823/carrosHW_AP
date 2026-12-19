@@ -79,18 +79,72 @@ private class BlobDownloadBridge(
 
 private const val TRUSTED_UPDATER_HOST = "nachocarroshwbd.vercel.app"
 
+data class SuggestedBackground(
+    val id: String,
+    val titleRes: Int,
+    val drawableRes: Int,
+    val fileName: String
+)
+
+val SUGGESTED_BACKGROUNDS: List<SuggestedBackground> = listOf(
+    SuggestedBackground(
+        id = "garage_neon",
+        titleRes = R.string.bg_suggestion_garage_neon,
+        drawableRes = R.drawable.img_bg_garage_neon_1797694377006,
+        fileName = "fondo_garaje_neon.jpg"
+    ),
+    SuggestedBackground(
+        id = "synthwave",
+        titleRes = R.string.bg_suggestion_synthwave,
+        drawableRes = R.drawable.img_bg_delorean_synthwave_1797694377166,
+        fileName = "fondo_delorean_synthwave.jpg"
+    ),
+    SuggestedBackground(
+        id = "racing_circuit",
+        titleRes = R.string.bg_suggestion_circuit,
+        drawableRes = R.drawable.img_bg_racing_circuit_1797694377523,
+        fileName = "fondo_circuito_nocturno.jpg"
+    ),
+    SuggestedBackground(
+        id = "iridescent_waves",
+        titleRes = R.string.bg_suggestion_iridescent,
+        drawableRes = R.drawable.img_bg_iridescent_waves_1797694377621,
+        fileName = "fondo_ondas_neon.jpg"
+    ),
+    SuggestedBackground(
+        id = "blueprint_grid",
+        titleRes = R.string.bg_suggestion_blueprint,
+        drawableRes = R.drawable.img_bg_blueprint_grid_1797694379158,
+        fileName = "fondo_blueprint.jpg"
+    )
+)
+
 private class UpdaterMenuBridge(
     private val webView: WebView,
-    private val onOpenUpdates: () -> Unit
+    private val onOpenUpdates: () -> Unit,
+    private val onBackgroundButtonClicked: () -> Unit
 ) {
+    private fun isTrustedPage(): Boolean {
+        val currentUri = webView.url?.toUri()
+        val scheme = currentUri?.scheme?.lowercase()
+        val host = currentUri?.host?.lowercase()
+        return scheme == "https" && host == TRUSTED_UPDATER_HOST
+    }
+
     @JavascriptInterface
     fun openUpdates() {
         webView.post {
-            val currentUri = webView.url?.toUri()
-            val scheme = currentUri?.scheme?.lowercase()
-            val host = currentUri?.host?.lowercase()
-            if (scheme == "https" && host == TRUSTED_UPDATER_HOST) {
+            if (isTrustedPage()) {
                 onOpenUpdates()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun markBackgroundPickerOpen() {
+        webView.post {
+            if (isTrustedPage()) {
+                onBackgroundButtonClicked()
             }
         }
     }
@@ -108,6 +162,15 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           var BTN_ID = 'nacho-android-update-btn';
           var VERSION_TEXT = '$escapedLabel';
           var KEYWORDS = ['fijar vista', 'cambiar fondo', 'enviar a drive', 'edici\u00f3n libre'];
+          var BG_GRADIENT = [
+            'radial-gradient(circle at 0% 0%, #8139DD 0%, transparent 62%)',
+            'radial-gradient(circle at 0% 100%, #5948E6 0%, transparent 62%)',
+            'radial-gradient(circle at 50% 0%, #C48A9E 0%, transparent 58%)',
+            'radial-gradient(circle at 50% 100%, #76B8B8 0%, transparent 60%)',
+            'radial-gradient(circle at 100% 0%, #B9CE2D 0%, transparent 62%)',
+            'radial-gradient(circle at 100% 100%, #8FDA37 0%, transparent 62%)',
+            'linear-gradient(120deg, #743BE0 0%, #9E7EB0 38%, #A8C078 72%, #9DD532 100%)'
+          ].join(', ');
 
           function norm(s) {
             return (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -176,6 +239,37 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               }
             }
             return best;
+          }
+
+          function styleCambiarFondoButton(container) {
+            var items = container.querySelectorAll('button, label, a, [role="button"], [role="menuitem"]');
+            var target = null;
+            for (var i = 0; i < items.length; i++) {
+              var candidate = items[i];
+              if (candidate.id === BTN_ID) continue;
+              var t = norm(candidate.textContent);
+              if (t.indexOf('cambiar fondo') !== -1 || t.indexOf('cambiar imagen') !== -1) {
+                target = candidate;
+                break;
+              }
+            }
+            if (!target) return;
+            if (target.getAttribute('data-nacho-bg-styled') === 'true') return;
+            target.setAttribute('data-nacho-bg-styled', 'true');
+
+            target.style.setProperty('background', BG_GRADIENT, 'important');
+            target.style.setProperty('background-color', '#7F61D5', 'important');
+            target.style.setProperty('color', '#FFFFFF', 'important');
+            target.style.setProperty('text-shadow', '0 1px 3px rgba(0, 0, 0, 0.5)', 'important');
+            target.style.setProperty('border', '1px solid rgba(255, 255, 255, 0.25)', 'important');
+            target.style.setProperty('box-shadow', '0 3px 10px rgba(89, 72, 230, 0.38)', 'important');
+            target.style.setProperty('font-weight', '700', 'important');
+
+            target.addEventListener('click', function() {
+              if (window.AndroidUpdaterBridge && typeof window.AndroidUpdaterBridge.markBackgroundPickerOpen === 'function') {
+                window.AndroidUpdaterBridge.markBackgroundPickerOpen();
+              }
+            }, false);
           }
 
           function createUpdateButton(container) {
@@ -263,10 +357,13 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return btn;
           }
 
-          function ensureUpdateButton() {
+          function ensureMenuEnhancements() {
             var existing = document.getElementById(BTN_ID);
             var container = findMenuContainer();
             if (!container) return;
+
+            styleCambiarFondoButton(container);
+
             if (existing && existing.parentElement === container) {
               var span = existing.querySelector('span');
               if (span && span.textContent !== VERSION_TEXT) {
@@ -281,7 +378,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
 
           if (window.__nachoUpdaterMenuInstalled) {
-            ensureUpdateButton();
+            ensureMenuEnhancements();
             return;
           }
           window.__nachoUpdaterMenuInstalled = true;
@@ -291,11 +388,11 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             if (timer) clearTimeout(timer);
             timer = setTimeout(function() {
               timer = null;
-              ensureUpdateButton();
+              ensureMenuEnhancements();
             }, delay || 60);
           }
 
-          ensureUpdateButton();
+          ensureMenuEnhancements();
           document.addEventListener('click', function() { scheduleCheck(80); }, true);
           if (typeof MutationObserver !== 'undefined' && document.body) {
             var obs = new MutationObserver(function() { scheduleCheck(80); });
@@ -327,7 +424,8 @@ fun createConfiguredWebView(
     onWebPermissionRequest: (PermissionRequest) -> Unit,
     onWebPermissionRequestCanceled: (PermissionRequest?) -> Unit = {},
     updateMenuLabel: String = "",
-    onOpenUpdates: () -> Unit = {}
+    onOpenUpdates: () -> Unit = {},
+    onBackgroundButtonClicked: () -> Unit = {}
 ): WebView {
     val webView = WebView(context)
     webView.layoutParams = ViewGroup.LayoutParams(
@@ -368,7 +466,7 @@ fun createConfiguredWebView(
         "AndroidBlobBridge"
     )
     webView.addJavascriptInterface(
-        UpdaterMenuBridge(webView, onOpenUpdates),
+        UpdaterMenuBridge(webView, onOpenUpdates, onBackgroundButtonClicked),
         "AndroidUpdaterBridge"
     )
 
@@ -693,6 +791,42 @@ fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUp
             previewBitmap = preview
         )
     }
+}
+
+fun stageSuggestedBackground(
+    context: Context,
+    suggestion: SuggestedBackground
+): StagedUploadItem? {
+    return runCatching {
+        val uploadsDir = File(context.cacheDir, "uploads").apply { mkdirs() }
+        val targetFile = File(uploadsDir, "bg_${suggestion.id}_${System.currentTimeMillis()}.jpg")
+        val copied = runCatching {
+            context.resources.openRawResource(suggestion.drawableRes).use { input ->
+                FileOutputStream(targetFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            targetFile.length() > 0L
+        }.getOrDefault(false)
+
+        if (!copied) {
+            val bitmap = BitmapFactory.decodeResource(context.resources, suggestion.drawableRes)
+                ?: return@runCatching null
+            FileOutputStream(targetFile).use { output ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 92, output)
+            }
+            bitmap.recycle()
+        }
+
+        val authority = "${context.packageName}.fileprovider"
+        val contentUri = FileProvider.getUriForFile(context, authority, targetFile)
+        val preview = decodePreviewImageBitmap(context, contentUri)
+        StagedUploadItem(
+            uri = contentUri,
+            displayName = suggestion.fileName,
+            previewBitmap = preview
+        )
+    }.getOrNull()
 }
 
 fun prepareWebViewUploadUris(context: Context, uris: List<Uri>): Array<Uri> {
