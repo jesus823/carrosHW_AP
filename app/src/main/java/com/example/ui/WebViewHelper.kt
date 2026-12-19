@@ -301,7 +301,250 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return btn;
           }
 
+          function stripAccents(s) {
+            var base = norm(s);
+            if (base.normalize) {
+              return base.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            }
+            return base
+              .replace(/\u00e1/g, 'a')
+              .replace(/\u00e9/g, 'e')
+              .replace(/\u00ed/g, 'i')
+              .replace(/\u00f3/g, 'o')
+              .replace(/\u00fa/g, 'u');
+          }
+
+          function isElementVisible(el) {
+            if (!el || el.nodeType !== 1) return false;
+            var cs = window.getComputedStyle(el);
+            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+            if (parseFloat(cs.opacity || '1') <= 0.05) return false;
+            var r = el.getBoundingClientRect();
+            return r.width > 2 && r.height > 2;
+          }
+
+          function isModalOverlayOpen() {
+            var vw = window.innerWidth || 360;
+            var vh = window.innerHeight || 640;
+
+            var dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
+            for (var d = 0; d < dialogs.length; d++) {
+              var dlg = dialogs[d];
+              if (!isElementVisible(dlg)) continue;
+              if (dlg.id === BTN_ID) continue;
+              var dr = dlg.getBoundingClientRect();
+              if (dr.width >= vw * 0.4 && dr.height >= vh * 0.25) {
+                return true;
+              }
+            }
+
+            var fixedEls = document.querySelectorAll('div, section, article, aside, main');
+            for (var i = 0; i < fixedEls.length; i++) {
+              var el = fixedEls[i];
+              if (el === document.body || el === document.documentElement) continue;
+              var cs = window.getComputedStyle(el);
+              if (cs.position !== 'fixed') continue;
+              if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+              if (cs.pointerEvents === 'none') continue;
+              if (parseFloat(cs.opacity || '1') <= 0.05) continue;
+              var z = parseInt(cs.zIndex, 10);
+              if (isNaN(z) || z < 5) continue;
+              var r = el.getBoundingClientRect();
+              if (r.width >= vw * 0.45 && r.height >= vh * 0.35) {
+                var txt = stripAccents(el.textContent);
+                if (txt.indexOf('subir imagen') !== -1 && txt.indexOf('ir al final') !== -1) {
+                  continue;
+                }
+                return true;
+              }
+            }
+            return false;
+          }
+
+          function getCenterCategoryTabText() {
+            var vw = window.innerWidth || 360;
+            var nodes = document.querySelectorAll('button, div, span, a');
+            var bestText = null;
+            var bestScore = Infinity;
+            for (var i = 0; i < nodes.length; i++) {
+              var el = nodes[i];
+              if (!isElementVisible(el)) continue;
+              if (el.children.length > 2) continue;
+              var r = el.getBoundingClientRect();
+              if (r.top < 0 || r.top > 96 || r.height > 58 || r.width < 32 || r.width > vw * 0.45) continue;
+              if (r.left < vw * 0.25 || r.right > vw * 0.78) continue;
+              var t = stripAccents(el.textContent);
+              if (!t || t.length > 32) continue;
+              if (
+                t === 'vista general' ||
+                t === 'pagina principal' ||
+                t === 'categorias' ||
+                t === 'config' ||
+                t.indexOf('coleccion') !== -1 ||
+                t.indexOf('buscar') !== -1
+              ) {
+                continue;
+              }
+              var centerDist = Math.abs(((r.left + r.right) / 2) - (vw / 2));
+              var score = centerDist + r.top * 2;
+              if (score < bestScore) {
+                bestScore = score;
+                bestText = t;
+              }
+            }
+            return bestText;
+          }
+
+          function isUrlOnMainPage() {
+            var path = (window.location.pathname || '/').toLowerCase();
+            var hash = (window.location.hash || '').toLowerCase();
+            if (path !== '/' && path !== '/index.html') return false;
+            if (hash && hash !== '#' && hash !== '#/' && hash !== '#principal' && hash !== '#home') {
+              return false;
+            }
+            return true;
+          }
+
+          function findUploadButtons() {
+            var candidates = document.querySelectorAll('button, a, label, [role="button"]');
+            var hits = [];
+            for (var i = 0; i < candidates.length; i++) {
+              var el = candidates[i];
+              if (el.id === BTN_ID) continue;
+              var t = stripAccents(el.textContent);
+              if (t === 'subir imagen' || (t.indexOf('subir imagen') !== -1 && t.length <= 24)) {
+                hits.push(el);
+              }
+            }
+            return hits;
+          }
+
+          function detectActiveVistaGeneralFromDom() {
+            var btns = document.querySelectorAll('button, a, [role="button"]');
+            var principalBtn = null;
+            var vistaBtn = null;
+            for (var i = 0; i < btns.length; i++) {
+              var el = btns[i];
+              if (!isElementVisible(el)) continue;
+              var t = stripAccents(el.textContent);
+              if (!principalBtn && t === 'pagina principal') principalBtn = el;
+              if (!vistaBtn && t === 'vista general') vistaBtn = el;
+            }
+            if (!principalBtn || !vistaBtn) return false;
+            var pClass = (principalBtn.className || '').toString().toLowerCase();
+            var vClass = (vistaBtn.className || '').toString().toLowerCase();
+            if (
+              (vClass.indexOf('active') !== -1 || vClass.indexOf('selected') !== -1) &&
+              pClass.indexOf('active') === -1 &&
+              pClass.indexOf('selected') === -1
+            ) {
+              return true;
+            }
+            if (vistaBtn.getAttribute('aria-pressed') === 'true' || vistaBtn.getAttribute('aria-selected') === 'true') {
+              return true;
+            }
+            var pBg = window.getComputedStyle(principalBtn).backgroundImage || '';
+            var vBg = window.getComputedStyle(vistaBtn).backgroundImage || '';
+            var pCol = window.getComputedStyle(principalBtn).backgroundColor || '';
+            var vCol = window.getComputedStyle(vistaBtn).backgroundColor || '';
+            function isTealLike(str) {
+              var m = str.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/g);
+              if (!m) return false;
+              for (var k = 0; k < m.length; k++) {
+                var nums = m[k].match(/\d+/g);
+                if (!nums || nums.length < 3) continue;
+                var r = parseInt(nums[0], 10);
+                var g = parseInt(nums[1], 10);
+                var b = parseInt(nums[2], 10);
+                if (g - r > 35 && g >= 110) return true;
+              }
+              return false;
+            }
+            var pActive = isTealLike(pBg + ' ' + pCol);
+            var vActive = isTealLike(vBg + ' ' + vCol);
+            if (vActive && !pActive) return true;
+            if (pActive && !vActive) return false;
+            return null;
+          }
+
+          function updateUploadButtonVisibility() {
+            var uploadButtons = findUploadButtons();
+            if (uploadButtons.length === 0) return;
+
+            var urlMain = isUrlOnMainPage();
+            var centerText = getCenterCategoryTabText();
+            var centerIsGeneral = (centerText === null || centerText === 'general');
+            var modalOpen = isModalOverlayOpen();
+            var domVistaActive = detectActiveVistaGeneralFromDom();
+
+            if (domVistaActive === true) {
+              window.__nachoViewMode = 'vista_general';
+            } else if (domVistaActive === false && centerIsGeneral && !modalOpen && urlMain) {
+              if (window.__nachoViewMode === 'vista_general') {
+                window.__nachoViewMode = 'principal';
+              }
+            }
+
+            if (centerText !== null && centerText !== 'general') {
+              window.__nachoViewMode = 'category';
+            } else if (centerText === 'general' && domVistaActive === false) {
+              window.__nachoViewMode = 'principal';
+            }
+
+            var mode = window.__nachoViewMode || 'principal';
+            var catOpen = window.__nachoCatMenuOpen === true;
+            var shouldShow = urlMain && centerIsGeneral && !modalOpen && !catOpen && mode === 'principal';
+
+            for (var i = 0; i < uploadButtons.length; i++) {
+              var btn = uploadButtons[i];
+              var isHidden = btn.getAttribute('data-nacho-upload-hidden') === 'true';
+              if (shouldShow && isHidden) {
+                btn.style.removeProperty('visibility');
+                btn.style.removeProperty('pointer-events');
+                btn.style.removeProperty('opacity');
+                btn.removeAttribute('data-nacho-upload-hidden');
+              } else if (!shouldShow && !isHidden) {
+                btn.style.setProperty('visibility', 'hidden', 'important');
+                btn.style.setProperty('pointer-events', 'none', 'important');
+                btn.style.setProperty('opacity', '0', 'important');
+                btn.setAttribute('data-nacho-upload-hidden', 'true');
+              }
+            }
+          }
+
+          function handleGlobalNavigationClick(e) {
+            var target = e.target;
+            if (!target || target.nodeType !== 1) return;
+            var clickable = target.closest ? target.closest('button, a, label, li, [role="button"], [role="menuitem"], [role="option"]') : target;
+            var el = clickable || target;
+            if (el.id === BTN_ID) return;
+            var t = stripAccents(el.textContent);
+            if (!t) {
+              window.__nachoCatMenuOpen = false;
+              return;
+            }
+
+            if (t === 'vista general' || (t.indexOf('vista general') !== -1 && t.length <= 24)) {
+              window.__nachoViewMode = 'vista_general';
+              window.__nachoCatMenuOpen = false;
+            } else if (t === 'pagina principal' || (t.indexOf('pagina principal') !== -1 && t.length <= 26)) {
+              window.__nachoViewMode = 'principal';
+              window.__nachoCatMenuOpen = false;
+            } else if (t === 'categorias' || (t.indexOf('categorias') !== -1 && t.length <= 20)) {
+              window.__nachoCatMenuOpen = !window.__nachoCatMenuOpen;
+            } else if (window.__nachoCatMenuOpen === true) {
+              if (t === 'general') {
+                window.__nachoViewMode = 'principal';
+              } else if (t !== 'config' && t.length <= 36) {
+                window.__nachoViewMode = 'category';
+              }
+              window.__nachoCatMenuOpen = false;
+            }
+          }
+
           function ensureMenuEnhancements() {
+            updateUploadButtonVisibility();
+
             var existing = document.getElementById(BTN_ID);
             var container = findMenuContainer();
             if (!container) return;
@@ -326,6 +569,8 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return;
           }
           window.__nachoUpdaterMenuInstalled = true;
+          window.__nachoViewMode = 'principal';
+          window.__nachoCatMenuOpen = false;
 
           var timer = null;
           function scheduleCheck(delay) {
@@ -337,14 +582,39 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
 
           ensureMenuEnhancements();
-          document.addEventListener('click', function() { scheduleCheck(80); }, true);
+          document.addEventListener('click', function(e) {
+            handleGlobalNavigationClick(e);
+            updateUploadButtonVisibility();
+            scheduleCheck(90);
+          }, true);
+          window.addEventListener('popstate', function() { scheduleCheck(60); });
+          window.addEventListener('hashchange', function() { scheduleCheck(60); });
+          if (window.history && !window.__nachoHistoryHooked) {
+            window.__nachoHistoryHooked = true;
+            var origPush = window.history.pushState;
+            if (typeof origPush === 'function') {
+              window.history.pushState = function() {
+                var res = origPush.apply(this, arguments);
+                scheduleCheck(60);
+                return res;
+              };
+            }
+            var origReplace = window.history.replaceState;
+            if (typeof origReplace === 'function') {
+              window.history.replaceState = function() {
+                var res = origReplace.apply(this, arguments);
+                scheduleCheck(60);
+                return res;
+              };
+            }
+          }
           if (typeof MutationObserver !== 'undefined' && document.body) {
             var obs = new MutationObserver(function() { scheduleCheck(80); });
             obs.observe(document.body, {
               childList: true,
               subtree: true,
               attributes: true,
-              attributeFilter: ['style', 'class', 'hidden']
+              attributeFilter: ['style', 'class', 'hidden', 'aria-pressed', 'aria-selected', 'aria-modal']
             });
           }
         })();
