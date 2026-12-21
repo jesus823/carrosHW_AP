@@ -618,6 +618,9 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               if (window.__nachoApplyEleganceTheme) {
                 window.__nachoApplyEleganceTheme(container);
               }
+              if (window.__nachoSyncEnhancements) {
+                window.__nachoSyncEnhancements();
+              }
               if (!container) return;
 
               styleCambiarFondoButton(container);
@@ -756,6 +759,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
     if (WebEleganceTheme.ENABLED) {
         webView.evaluateJavascript(WebEleganceTheme.buildJsInjector(), null)
     }
+    webView.evaluateJavascript(WebAppEnhancements.buildJsInjector(), null)
     webView.evaluateJavascript(js, null)
 }
 
