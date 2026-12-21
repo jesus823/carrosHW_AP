@@ -798,13 +798,28 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               };
             }
           }
+          function isNoiseOnlyMutation(mutations) {
+            if (!mutations || !mutations.length) return true;
+            for (var m = 0; m < mutations.length; m++) {
+              var mu = mutations[m];
+              if (mu.type === 'childList') return false;
+              var t = mu.target;
+              if (!t || t.nodeType !== 1) continue;
+              var tag = t.tagName;
+              if (tag === 'TEXTAREA' || tag === 'IMG' || tag === 'INPUT') continue;
+              if (t.classList && (t.classList.contains('ca-card') || t.classList.contains('nombre-textarea'))) continue;
+              return false;
+            }
+            return true;
+          }
+
           if (typeof MutationObserver !== 'undefined' && document.body) {
             var obs = new MutationObserver(function(mutations) {
               if (isRunning || window.__nachoPressMutating) return;
               if (isKeyMutation(mutations)) {
                 /* Zero-frame immediate sync before browser paints */
                 ensureMenuEnhancements();
-              } else {
+              } else if (!isNoiseOnlyMutation(mutations)) {
                 scheduleInstantSync();
               }
             });

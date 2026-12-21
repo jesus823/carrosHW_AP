@@ -71,9 +71,7 @@ object WebAppEnhancements {
               '  justify-content: center;',
               '  padding: 12px 14px;',
               '  overflow-y: auto;',
-              '  background: rgba(2, 6, 23, 0.72);',
-              '  backdrop-filter: blur(6px);',
-              '  -webkit-backdrop-filter: blur(6px);',
+              '  background: rgba(2, 6, 23, 0.84);',
               '  box-sizing: border-box;',
               '}',
               '#' + MODAL_ID + '.nacho-open {',
@@ -1195,6 +1193,7 @@ object WebAppEnhancements {
             var BTN_SEL = 'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear';
             var activeEl = null;
             var timerEl = null;
+            var anyPressed = false;
             var pressedAt = 0;
             var startX = 0;
             var startY = 0;
@@ -1234,6 +1233,8 @@ object WebAppEnhancements {
             }
 
             function forceClearAllPressed() {
+              if (!anyPressed && !activeEl && !timerEl) return;
+              anyPressed = false;
               clearSafetyTimer();
               clearReleaseTimer(true);
               if (activeEl) {
@@ -1269,9 +1270,11 @@ object WebAppEnhancements {
                   releaseTimer = null;
                   togglePressedClass(el, false);
                   if (timerEl === el) timerEl = null;
+                  if (!activeEl) anyPressed = false;
                 }, 50 - elapsed);
               } else {
                 togglePressedClass(el, false);
+                anyPressed = false;
               }
             }
 
@@ -1286,6 +1289,7 @@ object WebAppEnhancements {
 
             function setPressed(el, x, y) {
               forceClearAllPressed();
+              anyPressed = true;
               activeEl = el;
               pressedAt = Date.now();
               startX = x || 0;

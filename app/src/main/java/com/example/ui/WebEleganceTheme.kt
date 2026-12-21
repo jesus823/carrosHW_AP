@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v7';
+          var STYLE_ID = 'nacho-elegance-theme-v8';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -27,15 +27,20 @@ object WebEleganceTheme {
             var style = document.createElement('style');
             style.id = STYLE_ID;
             style.textContent = [
-              /* Header bar glassmorphism (blur only on outer chrome bar, never small buttons) */
+              /* Eliminate WebView double-tap-zoom 250-300ms click delay globally while keeping pinch-zoom */
+              'html, body {',
+              '  touch-action: manipulation !important;',
+              '}',
+
+              /* Header bar (opaque gradient instead of heavy GPU backdrop-filter blur) */
               '#barraSuperior {',
-              '  background: linear-gradient(180deg, rgba(6, 10, 20, 0.90) 0%, rgba(10, 16, 30, 0.80) 100%) !important;',
-              '  backdrop-filter: blur(10px) !important;',
-              '  -webkit-backdrop-filter: blur(10px) !important;',
-              '  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;',
+              '  background: linear-gradient(180deg, rgba(6, 10, 20, 0.96) 0%, rgba(10, 16, 30, 0.93) 100%) !important;',
+              '  backdrop-filter: none !important;',
+              '  -webkit-backdrop-filter: none !important;',
+              '  border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;',
               '}',
               '.barra-vistas {',
-              '  background: linear-gradient(180deg, rgba(8, 13, 24, 0.90) 0%, rgba(10, 16, 30, 0.82) 100%) !important;',
+              '  background: linear-gradient(180deg, rgba(8, 13, 24, 0.95) 0%, rgba(10, 16, 30, 0.92) 100%) !important;',
               '  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;',
               '}',
 
@@ -215,16 +220,16 @@ object WebEleganceTheme {
               '  white-space: nowrap !important;',
               '}',
 
-              /* Unified Config Dropdown with Bluish-Purple Gradient Outline */
+              /* Unified Config Dropdown with Bluish-Purple Gradient Outline (no heavy GPU blur) */
               '#menuConfigPanel {',
-              '  background: linear-gradient(180deg, rgba(13, 19, 34, 0.96) 0%, rgba(10, 15, 28, 0.97) 100%) padding-box, linear-gradient(135deg, #7C3AED 0%, #5B5EF6 52%, #3B82F6 100%) border-box !important;',
+              '  background: linear-gradient(180deg, rgba(13, 19, 34, 0.98) 0%, rgba(10, 15, 28, 0.99) 100%) padding-box, linear-gradient(135deg, #7C3AED 0%, #5B5EF6 52%, #3B82F6 100%) border-box !important;',
               '  background-origin: border-box !important;',
               '  background-clip: padding-box, border-box !important;',
               '  border: 2px solid transparent !important;',
               '  border-radius: 18px !important;',
-              '  backdrop-filter: blur(16px) !important;',
-              '  -webkit-backdrop-filter: blur(16px) !important;',
-              '  box-shadow: 0 0 18px rgba(99, 102, 241, 0.42), 0 0 6px rgba(124, 58, 237, 0.34), 0 18px 40px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(165, 180, 252, 0.16) !important;',
+              '  backdrop-filter: none !important;',
+              '  -webkit-backdrop-filter: none !important;',
+              '  box-shadow: 0 0 14px rgba(99, 102, 241, 0.42), 0 14px 28px rgba(0, 0, 0, 0.56) !important;',
               '  padding: 10px !important;',
               '}',
               '#contenedorBtnEditar, #contenedorConfigBotones {',
@@ -273,11 +278,9 @@ object WebEleganceTheme {
               '  margin: 0 0 7px !important;',
               '}',
 
-              /* Collector Car Cards (equal-height rows, turquoise-blue border, zero chip overflow) */
+              /* Collector Car Cards (equal-height rows, turquoise-blue border, zero chip overflow, isolated layout) */
               '#ca-container:not(.vista-general) {',
               '  align-items: stretch !important;',
-              '}',
-              '#ca-container:not(.vista-general):not(:has(.ca-card-seleccion)) {',
               '  padding-bottom: 22px !important;',
               '}',
               '#zonaAgregarAbajo {',
@@ -295,9 +298,10 @@ object WebEleganceTheme {
               '  max-width: 100% !important;',
               '  overflow: hidden !important;',
               '  box-sizing: border-box !important;',
+              '  contain: layout style !important;',
               '  border-radius: 14px !important;',
               '  border: 1.5px solid rgba(34, 211, 238, 0.72) !important;',
-              '  box-shadow: 0 0 11px rgba(6, 182, 212, 0.30), 0 8px 18px -6px rgba(0, 0, 0, 0.36), 0 2px 5px rgba(0, 0, 0, 0.14) !important;',
+              '  box-shadow: 0 0 8px rgba(6, 182, 212, 0.32) !important;',
               '}',
               '#ca-container:not(.vista-general):not(.vista-categoria) .ca-card {',
               '  padding: 2px 6px 3px 6px !important;',
@@ -400,14 +404,14 @@ object WebEleganceTheme {
               '  background-origin: border-box !important;',
               '  background-clip: padding-box, border-box !important;',
               '  border: 2px solid transparent !important;',
-              '  box-shadow: 0 0 11px rgba(249, 115, 22, 0.28), 0 0 9px rgba(124, 58, 237, 0.28), 0 8px 18px -6px rgba(0, 0, 0, 0.36) !important;',
+              '  box-shadow: 0 0 9px rgba(249, 115, 22, 0.30) !important;',
               '}',
               'body.nacho-cat-peliculas #resultadoBusqueda {',
               '  background: linear-gradient(180deg, rgba(8, 13, 24, 0.94) 0%, rgba(8, 13, 24, 0.94) 100%) padding-box, linear-gradient(135deg, #F97316 0%, #C026D3 52%, #7C3AED 100%) border-box !important;',
               '  background-origin: border-box !important;',
               '  background-clip: padding-box, border-box !important;',
               '  border: 1.5px solid transparent !important;',
-              '  box-shadow: 0 0 12px rgba(249, 115, 22, 0.28), 0 0 8px rgba(124, 58, 237, 0.28) !important;',
+              '  box-shadow: 0 0 10px rgba(249, 115, 22, 0.28) !important;',
               '}',
               '.menu-categorias-panel .dropdown-item-cat.nacho-cat-btn-peliculas {',
               '  background: linear-gradient(135deg, rgba(226, 226, 226, 0.98), rgba(174, 174, 174, 0.96) 45%, rgba(116, 116, 116, 0.94)) padding-box, linear-gradient(135deg, #F97316 0%, #C026D3 52%, #7C3AED 100%) border-box !important;',
@@ -415,16 +419,19 @@ object WebEleganceTheme {
               '  background-clip: padding-box, border-box !important;',
               '  border: 2px solid transparent !important;',
               '  color: #211705 !important;',
-              '  box-shadow: 0 0 8px rgba(249, 115, 22, 0.26), 0 0 6px rgba(124, 58, 237, 0.26) !important;',
+              '  box-shadow: 0 0 6px rgba(249, 115, 22, 0.26) !important;',
               '}',
 
-              /* Vista general cards: matching turquoise-blue outline */
+              /* Vista general cards: matching turquoise-blue outline + fast offscreen skip */
               '#ca-container.vista-general .ca-card {',
               '  border-radius: 10px !important;',
               '  border: 1.5px solid rgba(34, 211, 238, 0.72) !important;',
-              '  box-shadow: 0 0 8px rgba(6, 182, 212, 0.28) !important;',
+              '  box-shadow: 0 0 6px rgba(6, 182, 212, 0.28) !important;',
               '  overflow: hidden !important;',
               '  padding-bottom: 2px !important;',
+              '  contain: layout style !important;',
+              '  content-visibility: auto !important;',
+              '  contain-intrinsic-size: auto 92px !important;',
               '}',
               '#ca-container.vista-general .ca-card img {',
               '  border: none !important;',
@@ -478,27 +485,29 @@ object WebEleganceTheme {
 
               /* Faster Bootstrap modal/dropdown reveal */
               '.modal.fade .modal-dialog {',
-              '  transition: transform 80ms ease-out !important;',
+              '  transition: transform 70ms ease-out !important;',
               '}',
               '.modal.fade, .modal-backdrop.fade {',
-              '  transition: opacity 75ms linear !important;',
+              '  transition: opacity 65ms linear !important;',
+              '}',
+              '.menu-categorias-panel .dropdown-item {',
+              '  transition: none !important;',
               '}',
 
-              /* Universal tactile touch-press feedback (deterministic .nacho-pressed prevents stuck :active on WebView) */
+              /* Universal tactile touch-press feedback (instant compositor-only scale + opacity, zero double-tap delay) */
               'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear {',
+              '  touch-action: manipulation !important;',
               '  -webkit-tap-highlight-color: transparent !important;',
-              '  transition: scale 60ms ease-out, opacity 60ms ease-out !important;',
+              '  transition: scale 55ms ease-out, opacity 55ms ease-out !important;',
               '}',
               ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]).nacho-pressed {',
               '  scale: 0.92 !important;',
-              '  filter: brightness(0.78) contrast(1.06) !important;',
-              '  opacity: 0.88 !important;',
+              '  opacity: 0.70 !important;',
               '}',
               '@media (hover: hover) and (pointer: fine) {',
               '  :is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]):active {',
               '    scale: 0.92 !important;',
-              '    filter: brightness(0.78) contrast(1.06) !important;',
-              '    opacity: 0.88 !important;',
+              '    opacity: 0.70 !important;',
               '  }',
               '}'
             ].join('\n');
