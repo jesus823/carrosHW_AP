@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.nachocarros.hwbdxk"
     minSdk = 24
     targetSdk = 36
-    versionCode = 32
-    versionName = "1.31"
+    versionCode = 41
+    versionName = "1.40"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

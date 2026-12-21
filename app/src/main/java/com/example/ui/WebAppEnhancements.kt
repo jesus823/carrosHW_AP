@@ -1232,8 +1232,8 @@ object WebAppEnhancements {
               }
             }
 
-            function forceClearAllPressed() {
-              if (!anyPressed && !activeEl && !timerEl) return;
+            function forceClearAllPressed(skipFastReturn) {
+              if (!skipFastReturn && !anyPressed && !activeEl && !timerEl) return;
               anyPressed = false;
               clearSafetyTimer();
               clearReleaseTimer(true);
@@ -1254,11 +1254,19 @@ object WebAppEnhancements {
               }
             }
 
+            function forceClearScroll() {
+              forceClearAllPressed(false);
+            }
+
+            function forceClearStrict() {
+              forceClearAllPressed(true);
+            }
+
             function clearPressed(immediate) {
               clearSafetyTimer();
               clearReleaseTimer(true);
               if (!activeEl) {
-                forceClearAllPressed();
+                forceClearAllPressed(true);
                 return;
               }
               var el = activeEl;
@@ -1288,14 +1296,14 @@ object WebAppEnhancements {
             }
 
             function setPressed(el, x, y) {
-              forceClearAllPressed();
+              forceClearAllPressed(true);
               anyPressed = true;
               activeEl = el;
               pressedAt = Date.now();
               startX = x || 0;
               startY = y || 0;
               togglePressedClass(el, true);
-              safetyTimer = setTimeout(forceClearAllPressed, 420);
+              safetyTimer = setTimeout(forceClearStrict, 280);
             }
 
             document.addEventListener('touchstart', function(e) {
@@ -1310,14 +1318,25 @@ object WebAppEnhancements {
               var t = e.touches && e.touches[0];
               if (!t) return;
               if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
-                forceClearAllPressed();
+                forceClearStrict();
               }
             }, { passive: true, capture: true });
 
             document.addEventListener('touchend', function() { clearPressed(false); }, { passive: true, capture: true });
-            document.addEventListener('touchcancel', forceClearAllPressed, { passive: true, capture: true });
-            document.addEventListener('click', function() {
-              setTimeout(forceClearAllPressed, 65);
+            document.addEventListener('touchcancel', forceClearStrict, { passive: true, capture: true });
+            document.addEventListener('click', function(e) {
+              var target = e && e.target;
+              var vistaBtn = target && typeof target.closest === 'function' ? target.closest('#btnPaginaPrincipal, #btnVistaGeneral') : null;
+              if (vistaBtn) {
+                forceClearStrict();
+                if (typeof vistaBtn.blur === 'function') vistaBtn.blur();
+                setTimeout(function() {
+                  forceClearStrict();
+                  if (typeof vistaBtn.blur === 'function') vistaBtn.blur();
+                }, 120);
+                return;
+              }
+              setTimeout(forceClearStrict, 55);
             }, { passive: true, capture: true });
             document.addEventListener('pointerdown', function(e) {
               if (e.pointerType === 'touch') return;
@@ -1329,17 +1348,66 @@ object WebAppEnhancements {
               if (e.pointerType === 'touch') return;
               clearPressed(false);
             }, { passive: true, capture: true });
-            document.addEventListener('pointercancel', forceClearAllPressed, { passive: true, capture: true });
-            window.addEventListener('scroll', forceClearAllPressed, { passive: true });
-            window.addEventListener('blur', forceClearAllPressed);
-            window.addEventListener('popstate', forceClearAllPressed);
-            window.addEventListener('hashchange', forceClearAllPressed);
+            document.addEventListener('pointercancel', forceClearStrict, { passive: true, capture: true });
+            window.addEventListener('scroll', forceClearScroll, { passive: true });
+            window.addEventListener('blur', forceClearStrict);
+            window.addEventListener('popstate', forceClearStrict);
+            window.addEventListener('hashchange', forceClearStrict);
             document.addEventListener('visibilitychange', function() {
-              if (document.hidden) forceClearAllPressed();
+              if (document.hidden) forceClearStrict();
             });
             var bsEvents = ['show.bs.modal', 'shown.bs.modal', 'hide.bs.modal', 'show.bs.dropdown', 'shown.bs.dropdown', 'hide.bs.dropdown', 'hidden.bs.dropdown'];
             for (var bi = 0; bi < bsEvents.length; bi++) {
-              document.addEventListener(bsEvents[bi], forceClearAllPressed, true);
+              document.addEventListener(bsEvents[bi], forceClearStrict, true);
+            }
+          }
+
+          function installEmptySearchGuard() {
+            function isSelectionModeActive() {
+              return !!document.querySelector('.ca-card-seleccion, #btnGuardarSeleccionn, #btnCancelarSeleccion');
+            }
+
+            function shouldBlockEmptySearch() {
+              var input = document.getElementById('inputBuscar');
+              var val = input ? String(input.value || '').trim() : '';
+              return !val && !isSelectionModeActive();
+            }
+
+            if (typeof window.buscarCA === 'function' && !window.__nachoBuscarFnPatched) {
+              window.__nachoBuscarFnPatched = true;
+              var origBuscarCA = window.buscarCA;
+              window.buscarCA = function() {
+                if (shouldBlockEmptySearch()) {
+                  return;
+                }
+                return origBuscarCA.apply(this, arguments);
+              };
+            }
+
+            if (!window.__nachoEmptySearchGuardInstalled) {
+              window.__nachoEmptySearchGuardInstalled = true;
+              document.addEventListener('click', function(e) {
+                var target = e.target;
+                if (!target || typeof target.closest !== 'function') return;
+                var btn = target.closest('#zonaBuscar button.btn-primary');
+                if (!btn) return;
+                if (shouldBlockEmptySearch()) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+                }
+              }, true);
+
+              document.addEventListener('keydown', function(e) {
+                if (!e || e.key !== 'Enter') return;
+                var target = e.target;
+                if (!target || target.id !== 'inputBuscar') return;
+                if (shouldBlockEmptySearch()) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.stopImmediatePropagation();
+                }
+              }, true);
             }
           }
 
@@ -1351,6 +1419,7 @@ object WebAppEnhancements {
               installLogoPicker();
               installScrollToTopGuard();
               installGlobalButtonPressFeedback();
+              installEmptySearchGuard();
               if (
                 window.__nachoCatalogCacheInstalled &&
                 window.__nachoUploadAutoEditPatched &&
@@ -1358,7 +1427,9 @@ object WebAppEnhancements {
                 window.__nachoLogoFnPatched &&
                 window.__nachoLogoInputHooked &&
                 window.__nachoScrollGuardInstalled &&
-                window.__nachoPressFeedbackInstalled
+                window.__nachoPressFeedbackInstalled &&
+                window.__nachoBuscarFnPatched &&
+                window.__nachoEmptySearchGuardInstalled
               ) {
                 window.__nachoEnhancementsFullyInstalled = true;
               }

@@ -305,13 +305,22 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             return btn;
           }
 
-          var LAYOUT_STYLE_ID = 'nacho-layout-rules-v2';
+          var LAYOUT_STYLE_ID = 'nacho-layout-rules-v3';
 
           function ensureLayoutStylesheet() {
+            var oldLayout = document.getElementById('nacho-layout-rules-v2');
+            if (oldLayout && oldLayout.parentElement) {
+              oldLayout.parentElement.removeChild(oldLayout);
+            }
             if (document.getElementById(LAYOUT_STYLE_ID)) return;
             var st = document.createElement('style');
             st.id = LAYOUT_STYLE_ID;
             st.textContent = [
+              /* Hide search bar and camera button inside category views (kept in principal, search results, and Agregar existentes) */
+              'body.nacho-hide-search-in-cat #zonaBuscar,',
+              'body.nacho-hide-search-in-cat #zonaLens {',
+              '  display: none !important;',
+              '}',
               /* Category view: place Agregar existentes in row 1 col 2 (exact height 31px) and Trasladar in row 2 col 2 */
               '#zonaAgregar.nacho-cat-layout {',
               '  grid-template-columns: auto minmax(0, 1fr) auto !important;',
@@ -497,8 +506,13 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               }
             }
 
-            /* 3b. Mark body when viewing the Películas category for its orange+purple border theme */
+            /* 3b. Mark body when viewing a category (hide search/camera) and Películas theme */
             if (document.body && document.body.classList) {
+              if (isCategoryMode && !document.body.classList.contains('nacho-hide-search-in-cat')) {
+                document.body.classList.add('nacho-hide-search-in-cat');
+              } else if (!isCategoryMode && document.body.classList.contains('nacho-hide-search-in-cat')) {
+                document.body.classList.remove('nacho-hide-search-in-cat');
+              }
               var isPeliculas = isCategoryMode && resText.indexOf('peliculas') !== -1;
               if (isPeliculas && !document.body.classList.contains('nacho-cat-peliculas')) {
                 document.body.classList.add('nacho-cat-peliculas');
