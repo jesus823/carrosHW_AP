@@ -13,12 +13,15 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v2';
+          var STYLE_ID = 'nacho-elegance-theme-v3';
 
           function ensureStylesheet() {
-            var oldStyle = document.getElementById('nacho-elegance-theme-v1');
-            if (oldStyle && oldStyle.parentElement) {
-              oldStyle.parentElement.removeChild(oldStyle);
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2'];
+            for (var oi = 0; oi < oldIds.length; oi++) {
+              var oldStyle = document.getElementById(oldIds[oi]);
+              if (oldStyle && oldStyle.parentElement) {
+                oldStyle.parentElement.removeChild(oldStyle);
+              }
             }
             if (document.getElementById(STYLE_ID)) return;
             var style = document.createElement('style');
@@ -270,9 +273,9 @@ object WebEleganceTheme {
               '  margin: 0 0 7px !important;',
               '}',
 
-              /* Collector Car Cards (stronger turquoise-blue border + compact top/bottom spacing) */
+              /* Collector Car Cards (equal-height rows, turquoise-blue border, zero chip overflow) */
               '#ca-container:not(.vista-general) {',
-              '  align-items: start !important;',
+              '  align-items: stretch !important;',
               '}',
               '#ca-container:not(.vista-general):not(:has(.ca-card-seleccion)) {',
               '  padding-bottom: 22px !important;',
@@ -285,6 +288,13 @@ object WebEleganceTheme {
               '  padding-bottom: 92px !important;',
               '}',
               '#ca-container:not(.vista-general) .ca-card {',
+              '  display: flex !important;',
+              '  flex-direction: column !important;',
+              '  height: 100% !important;',
+              '  min-width: 0 !important;',
+              '  max-width: 100% !important;',
+              '  overflow: hidden !important;',
+              '  box-sizing: border-box !important;',
               '  border-radius: 14px !important;',
               '  border: 1.5px solid rgba(34, 211, 238, 0.72) !important;',
               '  box-shadow: 0 0 11px rgba(6, 182, 212, 0.30), 0 8px 18px -6px rgba(0, 0, 0, 0.36), 0 2px 5px rgba(0, 0, 0, 0.14) !important;',
@@ -297,20 +307,69 @@ object WebEleganceTheme {
               '  aspect-ratio: 16 / 9 !important;',
               '}',
               '#ca-container.vista-categoria .ca-card {',
-              '  padding: 3px 5px 3px 5px !important;',
+              '  padding: 3px 5px 4px 5px !important;',
               '  gap: 2px !important;',
               '}',
               '#ca-container.vista-categoria .ca-card > img {',
               '  aspect-ratio: 16 / 10 !important;',
               '}',
+              '#ca-container:not(.vista-general) .ca-card .nombre-logo-fila {',
+              '  width: 100% !important;',
+              '  min-width: 0 !important;',
+              '  max-width: 100% !important;',
+              '  box-sizing: border-box !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card .logo-categoria-fila {',
+              '  display: grid !important;',
+              '  grid-template-columns: auto minmax(0, 1fr) !important;',
+              '  align-items: center !important;',
+              '  column-gap: 4px !important;',
+              '  row-gap: 3px !important;',
+              '  width: 100% !important;',
+              '  min-width: 0 !important;',
+              '  max-width: 100% !important;',
+              '  padding: 0 !important;',
+              '  margin: 0 !important;',
+              '  overflow: hidden !important;',
+              '  box-sizing: border-box !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card .logo-categoria-fila .ca-logo,',
+              '#ca-container:not(.vista-general) .ca-card .logo-categoria-fila .ca-logo-placeholder {',
+              '  grid-column: 1 !important;',
+              '  grid-row: 1 / span 4 !important;',
+              '  justify-self: start !important;',
+              '  align-self: center !important;',
+              '  margin-left: 2px !important;',
+              '  margin-right: 0 !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card .logo-categoria-fila .categoria-chip {',
+              '  grid-column: 2 !important;',
+              '  justify-self: end !important;',
+              '  align-self: center !important;',
+              '  min-width: 0 !important;',
+              '  max-width: 100% !important;',
+              '  box-sizing: border-box !important;',
+              '  white-space: normal !important;',
+              '  overflow-wrap: break-word !important;',
+              '  word-break: break-word !important;',
+              '  text-align: center !important;',
+              '  line-height: 1.12 !important;',
+              '  padding: 2px 5px !important;',
+              '  font-size: 6.5px !important;',
+              '  margin: 0 !important;',
+              '}',
               '#ca-container:not(.vista-general) .ca-card .nombre-textarea {',
+              '  min-width: 0 !important;',
+              '  max-width: 100% !important;',
+              '  box-sizing: border-box !important;',
               '  margin-bottom: 0 !important;',
               '}',
               '#ca-container:not(.vista-general) .ca-card .ca-numero {',
-              '  margin-top: 0 !important;',
+              '  margin-top: auto !important;',
               '  margin-bottom: 0 !important;',
-              '  padding-top: 1px !important;',
+              '  padding-top: 2px !important;',
               '  padding-bottom: 1px !important;',
+              '  align-self: center !important;',
               '}',
 
               /* Peliculas category: orange + purple gradient outline */

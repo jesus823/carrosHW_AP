@@ -1007,10 +1007,58 @@ object WebAppEnhancements {
             }
           }
 
+          function installScrollToTopGuard() {
+            if (window.__nachoScrollGuardInstalled) return;
+            window.__nachoScrollGuardInstalled = true;
+            window.__nachoBlockAutoTopUntil = 0;
+
+            var origScrollTo = window.scrollTo;
+            if (typeof origScrollTo === 'function') {
+              window.scrollTo = function(arg0, arg1) {
+                var targetTop = null;
+                if (typeof arg0 === 'object' && arg0 !== null && typeof arg0.top === 'number') {
+                  targetTop = arg0.top;
+                } else if (typeof arg1 === 'number') {
+                  targetTop = arg1;
+                }
+                if (targetTop === 0 && Date.now() < (window.__nachoBlockAutoTopUntil || 0)) {
+                  return;
+                }
+                return origScrollTo.apply(this, arguments);
+              };
+            }
+
+            /* Clear guard on intentional top/navigation buttons; activate guard on Ir al Final */
+            document.addEventListener('click', function(e) {
+              var t = e.target;
+              if (!t || typeof t.closest !== 'function') return;
+              if (t.closest('#btnAbajo')) {
+                window.__nachoBlockAutoTopUntil = Date.now() + 1200;
+                return;
+              }
+              if (t.closest('#btnArriba, #btnPaginaPrincipal, #btnVistaGeneral')) {
+                window.__nachoBlockAutoTopUntil = 0;
+              }
+            }, true);
+
+            /* Also prevent stale 120ms scrollTo(0) if user already started swiping down */
+            document.addEventListener('touchstart', function() {
+              if ((window.scrollY || 0) > 40) {
+                window.__nachoBlockAutoTopUntil = Date.now() + 600;
+              }
+            }, { passive: true });
+            document.addEventListener('touchmove', function() {
+              if ((window.scrollY || 0) > 40) {
+                window.__nachoBlockAutoTopUntil = Date.now() + 600;
+              }
+            }, { passive: true });
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             installNewCarAutoEdit();
             installLogoPicker();
+            installScrollToTopGuard();
             unlockNewCarTextareas();
           };
 
