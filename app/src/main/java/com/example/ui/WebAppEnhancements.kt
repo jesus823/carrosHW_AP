@@ -15,8 +15,32 @@ object WebAppEnhancements {
         (function() {
           var STYLE_ID = 'nacho-enhancements-style-v2';
           var MODAL_ID = 'nachoLogoPickerModal';
+          var UNSAVED_KEY = 'nacho_unsaved_new_car_ids_v1';
 
-          window.__nachoNewCarIds = window.__nachoNewCarIds || {};
+          function loadUnsavedIds() {
+            try {
+              var raw = window.localStorage ? window.localStorage.getItem(UNSAVED_KEY) : null;
+              if (!raw) return {};
+              var parsed = JSON.parse(raw);
+              return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+            } catch (_e) {
+              return {};
+            }
+          }
+
+          function persistUnsavedIds(map) {
+            try {
+              if (!window.localStorage) return;
+              var keys = Object.keys(map || {});
+              if (!keys.length) {
+                window.localStorage.removeItem(UNSAVED_KEY);
+              } else {
+                window.localStorage.setItem(UNSAVED_KEY, JSON.stringify(map));
+              }
+            } catch (_e) {}
+          }
+
+          window.__nachoNewCarIds = Object.assign(loadUnsavedIds(), window.__nachoNewCarIds || {});
           window.__nachoPendingLogoCardId = window.__nachoPendingLogoCardId || null;
           window.__nachoPendingLogoUrl = window.__nachoPendingLogoUrl || '';
 
@@ -350,10 +374,17 @@ object WebAppEnhancements {
           function unlockNewCarTextareas() {
             var ids = Object.keys(window.__nachoNewCarIds || {});
             if (!ids.length) return;
+            var changed = false;
             for (var i = 0; i < ids.length; i++) {
               var id = ids[i];
               var ta = document.querySelector('.ca-card[data-id="' + id + '"] .nombre-textarea');
               if (!ta) continue;
+              var savedOld = (ta.getAttribute('data-old') || '').trim();
+              if (savedOld && savedOld.toLowerCase() !== 'sin nombre') {
+                delete window.__nachoNewCarIds[id];
+                changed = true;
+                continue;
+              }
               if (ta.hasAttribute('readonly')) ta.removeAttribute('readonly');
               if (ta.style.pointerEvents !== 'auto') ta.style.pointerEvents = 'auto';
               if (ta.classList.contains('bloqueado')) ta.classList.remove('bloqueado');
@@ -361,6 +392,7 @@ object WebAppEnhancements {
                 ta.classList.add('nacho-new-car-editable');
               }
             }
+            if (changed) persistUnsavedIds(window.__nachoNewCarIds);
           }
 
           function focusNewCarTextarea(id) {
@@ -408,7 +440,20 @@ object WebAppEnhancements {
                   if (eid) beforeIds[eid] = true;
                 }
                 var hadCards = existingCards.length > 0;
-                var res = await origAgregar.apply(this, arguments);
+                var res;
+                try {
+                  res = await origAgregar.apply(this, arguments);
+                } finally {
+                  setTimeout(function() {
+                    var mc = document.getElementById('modalCargando');
+                    if (mc && mc.classList.contains('show') && window.bootstrap && window.bootstrap.Modal) {
+                      try {
+                        var inst = window.bootstrap.Modal.getInstance(mc);
+                        if (inst) inst.hide();
+                      } catch (_mcErr) {}
+                    }
+                  }, 250);
+                }
                 try {
                   var afterCards = document.querySelectorAll('.ca-card[data-id]');
                   var newlyAddedId = null;
@@ -424,6 +469,7 @@ object WebAppEnhancements {
                     }
                   }
                   if (newlyAddedId) {
+                    persistUnsavedIds(window.__nachoNewCarIds);
                     unlockNewCarTextareas();
                     focusNewCarTextarea(newlyAddedId);
                   }
@@ -477,6 +523,7 @@ object WebAppEnhancements {
                 }).then(function(resp) {
                   if (!resp.ok) throw new Error('HTTP ' + resp.status);
                   delete window.__nachoNewCarIds[id];
+                  persistUnsavedIds(window.__nachoNewCarIds);
                   ta.dataset.old = nuevoNombre;
                   ta.setAttribute('data-old', nuevoNombre);
                   ta.value = nuevoNombre;

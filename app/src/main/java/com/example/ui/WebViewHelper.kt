@@ -573,36 +573,77 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
 
           function installFastUploadPath() {
-            if (typeof window.optimizarImagen !== 'function' || window.__nachoFastUploadPatched) return;
-            window.__nachoFastUploadPatched = true;
-            var origOpt = window.optimizarImagen;
-            window.optimizarImagen = function(file) {
-              if (!file || !file.type || (file.type !== 'image/jpeg' && file.type !== 'image/webp')) {
-                return origOpt(file);
+            if (window.__nachoFastUploadHooked) return;
+            window.__nachoFastUploadHooked = true;
+            var TINY_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+            var MAX_FAST_BYTES = 750 * 1024;
+
+            document.addEventListener('change', function(e) {
+              var t = e.target;
+              if (!t || t.tagName !== 'INPUT' || t.type !== 'file' || !t.files || !t.files.length) return;
+              var f = t.files[0];
+              if (f && (f.type === 'image/jpeg' || f.type === 'image/webp') && f.size > 0 && f.size <= MAX_FAST_BYTES) {
+                window.__nachoFastUploadFile = f;
+                window.__nachoFastUploadUntil = Date.now() + 8000;
+              } else {
+                window.__nachoFastUploadFile = null;
+                window.__nachoFastUploadUntil = 0;
               }
-              if (file.size > 0 && file.size <= 750 * 1024 && window.URL && typeof URL.createObjectURL === 'function') {
-                return new Promise(function(resolve) {
-                  var objUrl = URL.createObjectURL(file);
-                  var img = new Image();
-                  img.onload = function() {
-                    var w = img.naturalWidth || img.width || 0;
-                    var h = img.naturalHeight || img.height || 0;
-                    URL.revokeObjectURL(objUrl);
-                    if (w > 0 && h > 0 && w <= 1600 && h <= 1600) {
-                      resolve(file);
-                    } else {
-                      origOpt(file).then(resolve);
+            }, true);
+
+            if (typeof FileReader !== 'undefined' && FileReader.prototype && typeof FileReader.prototype.readAsDataURL === 'function') {
+              var origReadAsDataURL = FileReader.prototype.readAsDataURL;
+              FileReader.prototype.readAsDataURL = function(blob) {
+                if (
+                  blob &&
+                  blob === window.__nachoFastUploadFile &&
+                  Date.now() < (window.__nachoFastUploadUntil || 0)
+                ) {
+                  var self = this;
+                  window.__nachoFastCanvasFile = blob;
+                  window.__nachoFastUploadFile = null;
+                  window.__nachoFastUploadUntil = 0;
+                  setTimeout(function() {
+                    if (typeof self.onload === 'function') {
+                      self.onload({ target: { result: TINY_GIF } });
                     }
-                  };
-                  img.onerror = function() {
-                    URL.revokeObjectURL(objUrl);
-                    origOpt(file).then(resolve);
-                  };
-                  img.src = objUrl;
-                });
-              }
-              return origOpt(file);
-            };
+                  }, 0);
+                  return;
+                }
+                return origReadAsDataURL.apply(this, arguments);
+              };
+            }
+
+            if (typeof CanvasRenderingContext2D !== 'undefined' && CanvasRenderingContext2D.prototype && typeof CanvasRenderingContext2D.prototype.drawImage === 'function') {
+              var origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
+              CanvasRenderingContext2D.prototype.drawImage = function(img) {
+                if (
+                  window.__nachoFastCanvasFile &&
+                  img &&
+                  img.src === TINY_GIF
+                ) {
+                  if (this.canvas) {
+                    this.canvas.__nachoFastFile = window.__nachoFastCanvasFile;
+                  }
+                  window.__nachoFastCanvasFile = null;
+                  return;
+                }
+                return origDrawImage.apply(this, arguments);
+              };
+            }
+
+            if (typeof HTMLCanvasElement !== 'undefined' && HTMLCanvasElement.prototype && typeof HTMLCanvasElement.prototype.toBlob === 'function') {
+              var origToBlob = HTMLCanvasElement.prototype.toBlob;
+              HTMLCanvasElement.prototype.toBlob = function(callback) {
+                if (this.__nachoFastFile && typeof callback === 'function') {
+                  var readyFile = this.__nachoFastFile;
+                  this.__nachoFastFile = null;
+                  callback(readyFile);
+                  return;
+                }
+                return origToBlob.apply(this, arguments);
+              };
+            }
           }
 
           var isRunning = false;
@@ -1147,8 +1188,9 @@ fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUp
     }
 }
 
-private const val MAX_UPLOAD_DIMENSION_PX = 1600
-private const val UPLOAD_JPEG_QUALITY = 88
+private const val MAX_UPLOAD_DIMENSION_PX = 1440
+private const val UPLOAD_JPEG_QUALITY = 84
+private const val RAW_SKIP_MAX_BYTES = 350_000L
 
 private fun readExifMatrix(resolver: android.content.ContentResolver, uri: Uri): Matrix {
     val matrix = Matrix()
@@ -1223,8 +1265,12 @@ private fun optimizeStagedImage(
     val rawW = bounds.outWidth
     val rawH = bounds.outHeight
     val maxRaw = max(rawW, rawH)
-    if (rawW <= 0 || rawH <= 0 || maxRaw <= MAX_UPLOAD_DIMENSION_PX) {
-        // Already <= 1600px; copy original bytes untouched to avoid double compression.
+    if (rawW <= 0 || rawH <= 0) return null
+    val rawFileSize = runCatching {
+        resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+    }.getOrDefault(-1L)
+    if (maxRaw <= MAX_UPLOAD_DIMENSION_PX && rawFileSize in 1L..RAW_SKIP_MAX_BYTES) {
+        // Already compact and <= 1440px; copy original bytes untouched to avoid double compression.
         return null
     }
 
