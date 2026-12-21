@@ -1054,16 +1054,152 @@ object WebAppEnhancements {
             }, { passive: true });
           }
 
+          function installInstantCatalogCache() {
+            if (window.__nachoCatalogCacheInstalled) return;
+            if (typeof window.fetch !== 'function' || typeof Response === 'undefined') return;
+            window.__nachoCatalogCacheInstalled = true;
+
+            var origFetch = window.fetch;
+            var STALE_MS = 20000;
+            window.__nachoCatalogCache = window.__nachoCatalogCache || null;
+            window.__nachoCatalogWarming = false;
+            window.__nachoCatalogVersion = 0;
+
+            function getReqUrl(input) {
+              if (typeof input === 'string') return input;
+              if (input && typeof input.url === 'string') return input.url;
+              return '';
+            }
+
+            function getReqMethod(input, init) {
+              if (init && init.method) return String(init.method).toUpperCase();
+              if (input && input.method) return String(input.method).toUpperCase();
+              return 'GET';
+            }
+
+            function isCatalogReadUrl(url) {
+              if (!url || url.indexOf('/rest/v1/ca') === -1) return false;
+              if (url.indexOf('id=eq.') !== -1) return false;
+              if (url.indexOf('select=*') === -1) return false;
+              if (url.indexOf('limit=1') !== -1) return false;
+              return true;
+            }
+
+            function isCatalogWriteUrl(url, method) {
+              return url && url.indexOf('/rest/v1/ca') !== -1 && (method === 'POST' || method === 'PATCH' || method === 'DELETE' || method === 'PUT');
+            }
+
+            function saveResponseToCache(resp, expectedVersion) {
+              try {
+                if (!resp || !resp.ok || expectedVersion !== window.__nachoCatalogVersion) return;
+                var ct = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || 'application/json') : 'application/json';
+                var cr = resp.headers && resp.headers.get ? resp.headers.get('content-range') : null;
+                resp.clone().text().then(function(bodyText) {
+                  if (expectedVersion !== window.__nachoCatalogVersion) return;
+                  if (bodyText && bodyText.charAt(0) === '[') {
+                    window.__nachoCatalogCache = {
+                      body: bodyText,
+                      contentType: ct,
+                      contentRange: cr,
+                      at: Date.now()
+                    };
+                  }
+                }).catch(function() {});
+              } catch (_e) {}
+            }
+
+            function makeCachedResponse(entry) {
+              var headers = { 'Content-Type': entry.contentType || 'application/json; charset=utf-8' };
+              if (entry.contentRange) headers['Content-Range'] = entry.contentRange;
+              return new Response(entry.body, {
+                status: 200,
+                statusText: 'OK',
+                headers: headers
+              });
+            }
+
+            function backgroundRefresh(input, init) {
+              if (window.__nachoCatalogWarming) return;
+              window.__nachoCatalogWarming = true;
+              var ver = window.__nachoCatalogVersion;
+              Promise.resolve().then(function() {
+                return origFetch.call(window, input, init);
+              }).then(function(resp) {
+                saveResponseToCache(resp, ver);
+              }).catch(function() {}).finally(function() {
+                window.__nachoCatalogWarming = false;
+              });
+            }
+
+            function warmCatalogCache() {
+              if (window.__nachoCatalogCache || window.__nachoCatalogWarming) return;
+              var cfg = getSupabaseConfig();
+              if (!cfg || !cfg.url || !cfg.key) return;
+              var url = cfg.url + '/rest/v1/ca?select=*&order=id.asc';
+              backgroundRefresh(url, {
+                method: 'GET',
+                headers: {
+                  'apikey': cfg.key,
+                  'Authorization': 'Bearer ' + cfg.key
+                }
+              });
+            }
+
+            window.__nachoInvalidateCatalogCache = function() {
+              window.__nachoCatalogVersion++;
+              window.__nachoCatalogCache = null;
+              window.__nachoCatalogWarming = false;
+              setTimeout(warmCatalogCache, 600);
+            };
+
+            window.fetch = function(input, init) {
+              var url = getReqUrl(input);
+              var method = getReqMethod(input, init);
+
+              if (isCatalogWriteUrl(url, method)) {
+                window.__nachoCatalogVersion++;
+                window.__nachoCatalogCache = null;
+                window.__nachoCatalogWarming = false;
+                return origFetch.apply(this, arguments).then(function(resp) {
+                  setTimeout(warmCatalogCache, 600);
+                  return resp;
+                });
+              }
+
+              if (method === 'GET' && isCatalogReadUrl(url)) {
+                var entry = window.__nachoCatalogCache;
+                if (entry && entry.body) {
+                  if (Date.now() - entry.at > STALE_MS) {
+                    backgroundRefresh(input, init);
+                  }
+                  return Promise.resolve(makeCachedResponse(entry));
+                }
+                var ver = window.__nachoCatalogVersion;
+                return origFetch.apply(this, arguments).then(function(resp) {
+                  saveResponseToCache(resp, ver);
+                  return resp;
+                });
+              }
+
+              return origFetch.apply(this, arguments);
+            };
+
+            /* Also clear cache when a new car name is saved or a logo is changed via our own hooks */
+            setTimeout(warmCatalogCache, 1000);
+          }
+
           function installGlobalButtonPressFeedback() {
             if (window.__nachoPressFeedbackInstalled) return;
             window.__nachoPressFeedbackInstalled = true;
 
             var BTN_SEL = 'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear';
             var activeEl = null;
+            var timerEl = null;
             var pressedAt = 0;
             var startX = 0;
             var startY = 0;
             var releaseTimer = null;
+            var safetyTimer = null;
 
             function togglePressedClass(el, add) {
               if (!el || !el.classList) return;
@@ -1079,20 +1215,61 @@ object WebAppEnhancements {
               }
             }
 
-            function clearPressed(immediate) {
+            function clearSafetyTimer() {
+              if (safetyTimer) {
+                clearTimeout(safetyTimer);
+                safetyTimer = null;
+              }
+            }
+
+            function clearReleaseTimer(removeClass) {
               if (releaseTimer) {
                 clearTimeout(releaseTimer);
                 releaseTimer = null;
               }
-              if (!activeEl) return;
+              if (timerEl) {
+                if (removeClass) togglePressedClass(timerEl, false);
+                timerEl = null;
+              }
+            }
+
+            function forceClearAllPressed() {
+              clearSafetyTimer();
+              clearReleaseTimer(true);
+              if (activeEl) {
+                togglePressedClass(activeEl, false);
+                activeEl = null;
+              }
+              var stuck = document.querySelectorAll('.nacho-pressed');
+              if (stuck.length) {
+                window.__nachoPressMutating = true;
+                try {
+                  for (var i = 0; i < stuck.length; i++) {
+                    stuck[i].classList.remove('nacho-pressed');
+                  }
+                } finally {
+                  window.__nachoPressMutating = false;
+                }
+              }
+            }
+
+            function clearPressed(immediate) {
+              clearSafetyTimer();
+              clearReleaseTimer(true);
+              if (!activeEl) {
+                forceClearAllPressed();
+                return;
+              }
               var el = activeEl;
               activeEl = null;
               var elapsed = Date.now() - pressedAt;
-              if (!immediate && elapsed < 95) {
+              if (!immediate && elapsed < 50) {
+                timerEl = el;
                 releaseTimer = setTimeout(function() {
                   releaseTimer = null;
                   togglePressedClass(el, false);
-                }, 95 - elapsed);
+                  if (timerEl === el) timerEl = null;
+                }, 50 - elapsed);
               } else {
                 togglePressedClass(el, false);
               }
@@ -1108,14 +1285,13 @@ object WebAppEnhancements {
             }
 
             function setPressed(el, x, y) {
-              if (activeEl && activeEl !== el) {
-                clearPressed(true);
-              }
+              forceClearAllPressed();
               activeEl = el;
               pressedAt = Date.now();
               startX = x || 0;
               startY = y || 0;
               togglePressedClass(el, true);
+              safetyTimer = setTimeout(forceClearAllPressed, 420);
             }
 
             document.addEventListener('touchstart', function(e) {
@@ -1130,12 +1306,15 @@ object WebAppEnhancements {
               var t = e.touches && e.touches[0];
               if (!t) return;
               if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
-                clearPressed(true);
+                forceClearAllPressed();
               }
             }, { passive: true, capture: true });
 
             document.addEventListener('touchend', function() { clearPressed(false); }, { passive: true, capture: true });
-            document.addEventListener('touchcancel', function() { clearPressed(true); }, { passive: true, capture: true });
+            document.addEventListener('touchcancel', forceClearAllPressed, { passive: true, capture: true });
+            document.addEventListener('click', function() {
+              setTimeout(forceClearAllPressed, 65);
+            }, { passive: true, capture: true });
             document.addEventListener('pointerdown', function(e) {
               if (e.pointerType === 'touch') return;
               var el = findPressable(e.target);
@@ -1146,21 +1325,30 @@ object WebAppEnhancements {
               if (e.pointerType === 'touch') return;
               clearPressed(false);
             }, { passive: true, capture: true });
-            document.addEventListener('pointercancel', function() { clearPressed(true); }, { passive: true, capture: true });
-            window.addEventListener('blur', function() { clearPressed(true); });
+            document.addEventListener('pointercancel', forceClearAllPressed, { passive: true, capture: true });
+            window.addEventListener('scroll', forceClearAllPressed, { passive: true });
+            window.addEventListener('blur', forceClearAllPressed);
+            window.addEventListener('popstate', forceClearAllPressed);
+            window.addEventListener('hashchange', forceClearAllPressed);
             document.addEventListener('visibilitychange', function() {
-              if (document.hidden) clearPressed(true);
+              if (document.hidden) forceClearAllPressed();
             });
+            var bsEvents = ['show.bs.modal', 'shown.bs.modal', 'hide.bs.modal', 'show.bs.dropdown', 'shown.bs.dropdown', 'hide.bs.dropdown', 'hidden.bs.dropdown'];
+            for (var bi = 0; bi < bsEvents.length; bi++) {
+              document.addEventListener(bsEvents[bi], forceClearAllPressed, true);
+            }
           }
 
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             if (!window.__nachoEnhancementsFullyInstalled) {
+              installInstantCatalogCache();
               installNewCarAutoEdit();
               installLogoPicker();
               installScrollToTopGuard();
               installGlobalButtonPressFeedback();
               if (
+                window.__nachoCatalogCacheInstalled &&
                 window.__nachoUploadAutoEditPatched &&
                 window.__nachoNewCarSaveHooked &&
                 window.__nachoLogoFnPatched &&
