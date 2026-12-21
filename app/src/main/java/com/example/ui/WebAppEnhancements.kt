@@ -1054,11 +1054,97 @@ object WebAppEnhancements {
             }, { passive: true });
           }
 
+          function installGlobalButtonPressFeedback() {
+            if (window.__nachoPressFeedbackInstalled) return;
+            window.__nachoPressFeedbackInstalled = true;
+
+            var BTN_SEL = 'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear';
+            var activeEl = null;
+            var pressedAt = 0;
+            var startX = 0;
+            var startY = 0;
+            var releaseTimer = null;
+
+            function clearPressed(immediate) {
+              if (releaseTimer) {
+                clearTimeout(releaseTimer);
+                releaseTimer = null;
+              }
+              if (!activeEl) return;
+              var el = activeEl;
+              activeEl = null;
+              var elapsed = Date.now() - pressedAt;
+              if (!immediate && elapsed < 95) {
+                releaseTimer = setTimeout(function() {
+                  releaseTimer = null;
+                  if (el && el.classList) el.classList.remove('nacho-pressed');
+                }, 95 - elapsed);
+              } else if (el && el.classList) {
+                el.classList.remove('nacho-pressed');
+              }
+            }
+
+            function findPressable(target) {
+              if (!target || typeof target.closest !== 'function') return null;
+              var el = target.closest(BTN_SEL);
+              if (!el || el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true')) {
+                return null;
+              }
+              return el;
+            }
+
+            function setPressed(el, x, y) {
+              if (activeEl && activeEl !== el) {
+                clearPressed(true);
+              }
+              activeEl = el;
+              pressedAt = Date.now();
+              startX = x || 0;
+              startY = y || 0;
+              if (el.classList) el.classList.add('nacho-pressed');
+            }
+
+            document.addEventListener('touchstart', function(e) {
+              var el = findPressable(e.target);
+              if (!el) return;
+              var t = e.touches && e.touches[0];
+              setPressed(el, t ? t.clientX : 0, t ? t.clientY : 0);
+            }, { passive: true, capture: true });
+
+            document.addEventListener('touchmove', function(e) {
+              if (!activeEl) return;
+              var t = e.touches && e.touches[0];
+              if (!t) return;
+              if (Math.abs(t.clientX - startX) > 10 || Math.abs(t.clientY - startY) > 10) {
+                clearPressed(true);
+              }
+            }, { passive: true, capture: true });
+
+            document.addEventListener('touchend', function() { clearPressed(false); }, { passive: true, capture: true });
+            document.addEventListener('touchcancel', function() { clearPressed(true); }, { passive: true, capture: true });
+            document.addEventListener('pointerdown', function(e) {
+              if (e.pointerType === 'touch') return;
+              var el = findPressable(e.target);
+              if (!el) return;
+              setPressed(el, e.clientX, e.clientY);
+            }, { passive: true, capture: true });
+            document.addEventListener('pointerup', function(e) {
+              if (e.pointerType === 'touch') return;
+              clearPressed(false);
+            }, { passive: true, capture: true });
+            document.addEventListener('pointercancel', function() { clearPressed(true); }, { passive: true, capture: true });
+            window.addEventListener('blur', function() { clearPressed(true); });
+            document.addEventListener('visibilitychange', function() {
+              if (document.hidden) clearPressed(true);
+            });
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             installNewCarAutoEdit();
             installLogoPicker();
             installScrollToTopGuard();
+            installGlobalButtonPressFeedback();
             unlockNewCarTextareas();
           };
 

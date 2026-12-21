@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v3';
+          var STYLE_ID = 'nacho-elegance-theme-v5';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -313,6 +313,28 @@ object WebEleganceTheme {
               '#ca-container.vista-categoria .ca-card > img {',
               '  aspect-ratio: 16 / 10 !important;',
               '}',
+              /* Individual / 3D car view: prevent image frame from overlapping black carousel arrows */
+              '#ca-container:not(.vista-general) .ca-card.vista-individual {',
+              '  padding: 8px 10px 10px 10px !important;',
+              '  gap: 6px !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card.vista-individual .wrapper-imagen-individual,',
+              '#ca-container:not(.vista-general) .ca-card.vista-individual > img {',
+              '  margin-bottom: 0 !important;',
+              '  position: relative !important;',
+              '  z-index: 1 !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card.vista-individual .controles-carrusel {',
+              '  margin-top: 4px !important;',
+              '  margin-bottom: 2px !important;',
+              '  position: relative !important;',
+              '  z-index: 2 !important;',
+              '  padding: 0 2px !important;',
+              '  box-sizing: border-box !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card.vista-individual .btn-carrusel {',
+              '  margin-top: 0 !important;',
+              '}',
               '#ca-container:not(.vista-general) .ca-card .nombre-logo-fila {',
               '  width: 100% !important;',
               '  min-width: 0 !important;',
@@ -452,6 +474,18 @@ object WebEleganceTheme {
               'footer.footer-custom {',
               '  border-top: 1px solid rgba(255, 255, 255, 0.18) !important;',
               '  box-shadow: 0 -4px 14px rgba(0, 0, 0, 0.44) !important;',
+              '}',
+
+              /* Universal tactile touch-press feedback for ALL buttons & clickable controls */
+              'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear {',
+              '  -webkit-tap-highlight-color: rgba(34, 211, 238, 0.20) !important;',
+              '  transition: scale 90ms ease-out, filter 90ms ease-out, opacity 90ms ease-out !important;',
+              '}',
+              ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]):active,',
+              ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]).nacho-pressed {',
+              '  scale: 0.92 !important;',
+              '  filter: brightness(0.78) contrast(1.06) !important;',
+              '  opacity: 0.88 !important;',
               '}'
             ].join('\n');
             (document.head || document.documentElement).appendChild(style);
