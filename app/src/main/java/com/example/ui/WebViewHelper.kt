@@ -417,12 +417,15 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
 
           function isModalOverlayOpen() {
             if (document.querySelector('.modal.show')) return true;
+            var dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
+            if (!dialogs.length) return false;
             var vw = window.innerWidth || 360;
             var vh = window.innerHeight || 640;
-            var dialogs = document.querySelectorAll('[role="dialog"], [aria-modal="true"]');
             for (var d = 0; d < dialogs.length; d++) {
               var dlg = dialogs[d];
-              if (!isElementVisible(dlg) || dlg.id === BTN_ID) continue;
+              if (dlg.id === BTN_ID || !dlg || dlg.nodeType !== 1) continue;
+              var cs = window.getComputedStyle(dlg);
+              if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity || '1') <= 0.05) continue;
               var dr = dlg.getBoundingClientRect();
               if (dr.width >= vw * 0.4 && dr.height >= vh * 0.25) return true;
             }
@@ -443,16 +446,19 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             var contenedorAtras = document.getElementById('contenedorBotonAtras');
             var resultado = document.getElementById('resultadoBusqueda');
 
-            /* 1. Clear any legacy shifted inline styles from older injected scripts */
-            var oldShifted = document.querySelectorAll('[data-nacho-cat-shifted="true"]');
-            for (var s = 0; s < oldShifted.length; s++) {
-              var se = oldShifted[s];
-              se.style.removeProperty('margin-top');
-              se.style.removeProperty('position');
-              se.style.removeProperty('z-index');
-              se.style.removeProperty('pointer-events');
-              se.removeAttribute('data-nacho-cat-shifted');
-              se.removeAttribute('data-nacho-shift-y');
+            /* 1. Clear any legacy shifted inline styles from older injected scripts (once) */
+            if (!window.__nachoLegacyCleared) {
+              window.__nachoLegacyCleared = true;
+              var oldShifted = document.querySelectorAll('[data-nacho-cat-shifted="true"]');
+              for (var s = 0; s < oldShifted.length; s++) {
+                var se = oldShifted[s];
+                se.style.removeProperty('margin-top');
+                se.style.removeProperty('position');
+                se.style.removeProperty('z-index');
+                se.style.removeProperty('pointer-events');
+                se.removeAttribute('data-nacho-cat-shifted');
+                se.removeAttribute('data-nacho-shift-y');
+              }
             }
 
             var isVistaGeneral = !!(caContainer && caContainer.classList.contains('vista-general'));
@@ -502,20 +508,29 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             }
 
             /* 3c. Mark ONLY the outer Películas item inside the Categorias dropdown (avoid double border on inner button) */
-            var strayCatBtns = document.querySelectorAll('#listaCategoriasDinamicas button.nacho-cat-btn-peliculas');
-            for (var sc = 0; sc < strayCatBtns.length; sc++) {
-              strayCatBtns[sc].classList.remove('nacho-cat-btn-peliculas');
-            }
-            var catItems = document.querySelectorAll('#listaCategoriasDinamicas .dropdown-item-cat');
-            for (var c = 0; c < catItems.length; c++) {
-              var cb = catItems[c];
-              if (!cb || cb.classList.contains('item-todos') || cb.classList.contains('item-editar-categoria')) continue;
-              var ct = stripAccents(cb.textContent);
-              var isPelBtn = ct.indexOf('peliculas') !== -1;
-              if (isPelBtn && !cb.classList.contains('nacho-cat-btn-peliculas')) {
-                cb.classList.add('nacho-cat-btn-peliculas');
-              } else if (!isPelBtn && cb.classList.contains('nacho-cat-btn-peliculas')) {
-                cb.classList.remove('nacho-cat-btn-peliculas');
+            var listaCats = document.getElementById('listaCategoriasDinamicas');
+            if (listaCats) {
+              var curCatCount = listaCats.childElementCount || 0;
+              var needCatTag = isCatMenuOpen || !window.__nachoCatPeliculasTagged || window.__nachoLastCatCount !== curCatCount;
+              if (needCatTag) {
+                window.__nachoCatPeliculasTagged = true;
+                window.__nachoLastCatCount = curCatCount;
+                var strayCatBtns = listaCats.querySelectorAll('button.nacho-cat-btn-peliculas');
+                for (var sc = 0; sc < strayCatBtns.length; sc++) {
+                  strayCatBtns[sc].classList.remove('nacho-cat-btn-peliculas');
+                }
+                var catItems = listaCats.querySelectorAll('.dropdown-item-cat');
+                for (var c = 0; c < catItems.length; c++) {
+                  var cb = catItems[c];
+                  if (!cb || cb.classList.contains('item-todos') || cb.classList.contains('item-editar-categoria')) continue;
+                  var ct = stripAccents(cb.textContent);
+                  var isPelBtn = ct.indexOf('peliculas') !== -1;
+                  if (isPelBtn && !cb.classList.contains('nacho-cat-btn-peliculas')) {
+                    cb.classList.add('nacho-cat-btn-peliculas');
+                  } else if (!isPelBtn && cb.classList.contains('nacho-cat-btn-peliculas')) {
+                    cb.classList.remove('nacho-cat-btn-peliculas');
+                  }
+                }
               }
             }
 
@@ -655,7 +670,8 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               syncLayoutAndVisibility();
 
               var existing = document.getElementById(BTN_ID);
-              var container = document.getElementById('contenedorConfigBotones') || findMenuContainer();
+              var configBox = document.getElementById('contenedorConfigBotones');
+              var container = configBox || (existing && existing.parentElement ? existing.parentElement : findMenuContainer());
               if (window.__nachoApplyEleganceTheme) {
                 window.__nachoApplyEleganceTheme(container);
               }
@@ -664,7 +680,10 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               }
               if (!container) return;
 
-              styleCambiarFondoButton(container);
+              if (container.getAttribute('data-nacho-fondo-styled') !== 'true') {
+                styleCambiarFondoButton(container);
+                container.setAttribute('data-nacho-fondo-styled', 'true');
+              }
 
               if (existing && existing.parentElement === container) {
                 var span = existing.querySelector('span');
@@ -746,8 +765,9 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           ensureMenuEnhancements();
           /* Bubble phase runs immediately after the site's onclick handler updates state */
           document.addEventListener('click', function() {
-            if (!isRunning) ensureMenuEnhancements();
-            scheduleInstantSync();
+            if (!isRunning && !window.__nachoPressMutating) {
+              ensureMenuEnhancements();
+            }
           }, false);
           window.addEventListener('popstate', function() {
             ensureMenuEnhancements();
@@ -780,7 +800,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
           }
           if (typeof MutationObserver !== 'undefined' && document.body) {
             var obs = new MutationObserver(function(mutations) {
-              if (isRunning) return;
+              if (isRunning || window.__nachoPressMutating) return;
               if (isKeyMutation(mutations)) {
                 /* Zero-frame immediate sync before browser paints */
                 ensureMenuEnhancements();

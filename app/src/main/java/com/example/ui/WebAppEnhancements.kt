@@ -1065,6 +1065,20 @@ object WebAppEnhancements {
             var startY = 0;
             var releaseTimer = null;
 
+            function togglePressedClass(el, add) {
+              if (!el || !el.classList) return;
+              window.__nachoPressMutating = true;
+              try {
+                if (add) {
+                  el.classList.add('nacho-pressed');
+                } else {
+                  el.classList.remove('nacho-pressed');
+                }
+              } finally {
+                window.__nachoPressMutating = false;
+              }
+            }
+
             function clearPressed(immediate) {
               if (releaseTimer) {
                 clearTimeout(releaseTimer);
@@ -1077,10 +1091,10 @@ object WebAppEnhancements {
               if (!immediate && elapsed < 95) {
                 releaseTimer = setTimeout(function() {
                   releaseTimer = null;
-                  if (el && el.classList) el.classList.remove('nacho-pressed');
+                  togglePressedClass(el, false);
                 }, 95 - elapsed);
-              } else if (el && el.classList) {
-                el.classList.remove('nacho-pressed');
+              } else {
+                togglePressedClass(el, false);
               }
             }
 
@@ -1101,7 +1115,7 @@ object WebAppEnhancements {
               pressedAt = Date.now();
               startX = x || 0;
               startY = y || 0;
-              if (el.classList) el.classList.add('nacho-pressed');
+              togglePressedClass(el, true);
             }
 
             document.addEventListener('touchstart', function(e) {
@@ -1141,10 +1155,22 @@ object WebAppEnhancements {
 
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
-            installNewCarAutoEdit();
-            installLogoPicker();
-            installScrollToTopGuard();
-            installGlobalButtonPressFeedback();
+            if (!window.__nachoEnhancementsFullyInstalled) {
+              installNewCarAutoEdit();
+              installLogoPicker();
+              installScrollToTopGuard();
+              installGlobalButtonPressFeedback();
+              if (
+                window.__nachoUploadAutoEditPatched &&
+                window.__nachoNewCarSaveHooked &&
+                window.__nachoLogoFnPatched &&
+                window.__nachoLogoInputHooked &&
+                window.__nachoScrollGuardInstalled &&
+                window.__nachoPressFeedbackInstalled
+              ) {
+                window.__nachoEnhancementsFullyInstalled = true;
+              }
+            }
             unlockNewCarTextareas();
           };
 

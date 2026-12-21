@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v5';
+          var STYLE_ID = 'nacho-elegance-theme-v6';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -479,7 +479,7 @@ object WebEleganceTheme {
               /* Universal tactile touch-press feedback for ALL buttons & clickable controls */
               'button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear {',
               '  -webkit-tap-highlight-color: rgba(34, 211, 238, 0.20) !important;',
-              '  transition: scale 90ms ease-out, filter 90ms ease-out, opacity 90ms ease-out !important;',
+              '  transition: scale 75ms ease-out, opacity 75ms ease-out !important;',
               '}',
               ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]):active,',
               ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]).nacho-pressed {',
