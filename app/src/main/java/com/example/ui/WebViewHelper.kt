@@ -491,6 +491,34 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               }
             }
 
+            /* 3b. Mark body when viewing the Películas category for its orange+purple border theme */
+            if (document.body && document.body.classList) {
+              var isPeliculas = isCategoryMode && resText.indexOf('peliculas') !== -1;
+              if (isPeliculas && !document.body.classList.contains('nacho-cat-peliculas')) {
+                document.body.classList.add('nacho-cat-peliculas');
+              } else if (!isPeliculas && document.body.classList.contains('nacho-cat-peliculas')) {
+                document.body.classList.remove('nacho-cat-peliculas');
+              }
+            }
+
+            /* 3c. Mark ONLY the outer Películas item inside the Categorias dropdown (avoid double border on inner button) */
+            var strayCatBtns = document.querySelectorAll('#listaCategoriasDinamicas button.nacho-cat-btn-peliculas');
+            for (var sc = 0; sc < strayCatBtns.length; sc++) {
+              strayCatBtns[sc].classList.remove('nacho-cat-btn-peliculas');
+            }
+            var catItems = document.querySelectorAll('#listaCategoriasDinamicas .dropdown-item-cat');
+            for (var c = 0; c < catItems.length; c++) {
+              var cb = catItems[c];
+              if (!cb || cb.classList.contains('item-todos') || cb.classList.contains('item-editar-categoria')) continue;
+              var ct = stripAccents(cb.textContent);
+              var isPelBtn = ct.indexOf('peliculas') !== -1;
+              if (isPelBtn && !cb.classList.contains('nacho-cat-btn-peliculas')) {
+                cb.classList.add('nacho-cat-btn-peliculas');
+              } else if (!isPelBtn && cb.classList.contains('nacho-cat-btn-peliculas')) {
+                cb.classList.remove('nacho-cat-btn-peliculas');
+              }
+            }
+
             /* 4. Show "Subir imagen" ONLY on the main page (Página principal + General) */
             var isPrincipalMode = !isVistaGeneral &&
                                   !isVistaGenActiveBtn &&
