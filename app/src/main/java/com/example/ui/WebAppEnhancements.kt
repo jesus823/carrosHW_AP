@@ -13,7 +13,7 @@ package com.example.ui
 object WebAppEnhancements {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-enhancements-style-v1';
+          var STYLE_ID = 'nacho-enhancements-style-v2';
           var MODAL_ID = 'nachoLogoPickerModal';
 
           window.__nachoNewCarIds = window.__nachoNewCarIds || {};
@@ -21,6 +21,8 @@ object WebAppEnhancements {
           window.__nachoPendingLogoUrl = window.__nachoPendingLogoUrl || '';
 
           function ensureStyles() {
+            var oldSt = document.getElementById('nacho-enhancements-style-v1');
+            if (oldSt && oldSt.parentElement) oldSt.parentElement.removeChild(oldSt);
             if (document.getElementById(STYLE_ID)) return;
             var st = document.createElement('style');
             st.id = STYLE_ID;
@@ -43,7 +45,8 @@ object WebAppEnhancements {
               '  display: none;',
               '  align-items: center;',
               '  justify-content: center;',
-              '  padding: 16px;',
+              '  padding: 12px 14px;',
+              '  overflow-y: auto;',
               '  background: rgba(2, 6, 23, 0.72);',
               '  backdrop-filter: blur(6px);',
               '  -webkit-backdrop-filter: blur(6px);',
@@ -55,7 +58,9 @@ object WebAppEnhancements {
               '.nacho-lp-card {',
               '  width: 100%;',
               '  max-width: 390px;',
-              '  max-height: 82vh;',
+              '  max-height: calc(100vh - 24px);',
+              '  max-height: calc(100dvh - 24px);',
+              '  margin: auto;',
               '  display: flex;',
               '  flex-direction: column;',
               '  background: linear-gradient(180deg, rgba(15, 23, 42, 0.98) 0%, rgba(10, 15, 28, 0.99) 100%) padding-box, linear-gradient(135deg, #7C3AED 0%, #3B82F6 52%, #06B6D4 100%) border-box;',
@@ -69,11 +74,12 @@ object WebAppEnhancements {
               '  font-family: inherit;',
               '}',
               '.nacho-lp-header {',
+              '  flex: 0 0 auto;',
               '  display: flex;',
               '  align-items: center;',
               '  justify-content: space-between;',
               '  gap: 8px;',
-              '  padding: 14px 16px 12px;',
+              '  padding: 12px 14px 10px;',
               '  border-bottom: 1px solid rgba(255, 255, 255, 0.12);',
               '}',
               '.nacho-lp-title {',
@@ -85,6 +91,7 @@ object WebAppEnhancements {
               '.nacho-lp-close {',
               '  width: 34px;',
               '  height: 34px;',
+              '  flex: 0 0 34px;',
               '  border-radius: 10px;',
               '  border: 1px solid rgba(255, 255, 255, 0.18);',
               '  background: rgba(30, 41, 59, 0.85);',
@@ -97,15 +104,18 @@ object WebAppEnhancements {
               '  cursor: pointer;',
               '}',
               '.nacho-lp-body {',
-              '  padding: 14px 16px 16px;',
-              '  overflow-y: auto;',
+              '  flex: 1 1 auto;',
+              '  min-height: 0;',
+              '  padding: 12px 14px 14px;',
+              '  overflow: hidden;',
               '  display: flex;',
               '  flex-direction: column;',
-              '  gap: 10px;',
+              '  gap: 8px;',
               '}',
               '.nacho-lp-btn {',
+              '  flex: 0 0 auto;',
               '  width: 100%;',
-              '  min-height: 46px;',
+              '  min-height: 44px;',
               '  padding: 10px 14px;',
               '  border-radius: 12px;',
               '  font-size: 14px;',
@@ -129,6 +139,7 @@ object WebAppEnhancements {
               '  box-shadow: 0 4px 14px rgba(8, 145, 178, 0.36);',
               '}',
               '.nacho-lp-btn-back {',
+              '  flex: 0 0 auto;',
               '  min-height: 36px;',
               '  background: rgba(30, 41, 59, 0.9);',
               '  color: #E2E8F0;',
@@ -136,21 +147,75 @@ object WebAppEnhancements {
               '  padding: 6px 12px;',
               '}',
               '.nacho-lp-meta {',
+              '  flex: 0 0 auto;',
               '  font-size: 12px;',
               '  color: #94A3B8;',
               '  text-align: center;',
               '  margin: 0;',
               '}',
+              '.nacho-lp-search-wrap {',
+              '  flex: 0 0 auto;',
+              '  position: relative;',
+              '  display: flex;',
+              '  align-items: center;',
+              '  width: 100%;',
+              '}',
+              '.nacho-lp-search {',
+              '  width: 100%;',
+              '  height: 38px;',
+              '  min-height: 38px;',
+              '  padding: 0 36px 0 12px;',
+              '  border-radius: 10px;',
+              '  border: 1.5px solid rgba(56, 189, 248, 0.42);',
+              '  background: rgba(15, 23, 42, 0.92);',
+              '  color: #F8FAFC;',
+              '  font-size: 13px;',
+              '  outline: none;',
+              '  box-sizing: border-box;',
+              '}',
+              '.nacho-lp-search::placeholder {',
+              '  color: #94A3B8;',
+              '}',
+              '.nacho-lp-search:focus {',
+              '  border-color: #22D3EE;',
+              '  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.22);',
+              '}',
+              '.nacho-lp-search-clear {',
+              '  position: absolute;',
+              '  right: 4px;',
+              '  width: 30px;',
+              '  height: 30px;',
+              '  border: none;',
+              '  border-radius: 8px;',
+              '  background: transparent;',
+              '  color: #94A3B8;',
+              '  font-size: 18px;',
+              '  line-height: 1;',
+              '  display: none;',
+              '  align-items: center;',
+              '  justify-content: center;',
+              '  cursor: pointer;',
+              '}',
+              '.nacho-lp-search-clear.nacho-visible {',
+              '  display: inline-flex;',
+              '}',
               '.nacho-lp-grid {',
+              '  flex: 1 1 auto;',
+              '  min-height: 0;',
               '  display: grid;',
               '  grid-template-columns: repeat(3, minmax(0, 1fr));',
+              '  grid-auto-rows: 92px;',
+              '  align-content: start;',
               '  gap: 10px;',
-              '  max-height: 48vh;',
               '  overflow-y: auto;',
-              '  padding: 2px;',
+              '  -webkit-overflow-scrolling: touch;',
+              '  padding: 2px 2px 6px;',
               '}',
               '.nacho-lp-item {',
-              '  aspect-ratio: 1 / 1;',
+              '  width: 100%;',
+              '  height: 92px;',
+              '  min-height: 92px;',
+              '  max-height: 92px;',
               '  border-radius: 12px;',
               '  border: 1.5px solid rgba(34, 211, 238, 0.45);',
               '  background-color: #E2E8F0;',
@@ -164,6 +229,7 @@ object WebAppEnhancements {
               '  cursor: pointer;',
               '  box-sizing: border-box;',
               '  overflow: hidden;',
+              '  margin: 0;',
               '}',
               '.nacho-lp-item:active {',
               '  transform: scale(0.95);',
@@ -172,14 +238,17 @@ object WebAppEnhancements {
               '.nacho-lp-item img {',
               '  width: 100%;',
               '  height: 100%;',
+              '  max-width: 100%;',
+              '  max-height: 100%;',
               '  object-fit: contain;',
               '  display: block;',
               '}',
               '.nacho-lp-status {',
+              '  flex: 0 0 auto;',
               '  text-align: center;',
               '  color: #CBD5E1;',
               '  font-size: 13px;',
-              '  padding: 18px 8px;',
+              '  padding: 12px 8px;',
               '  margin: 0;',
               '}',
               '.nacho-lp-status.error {',
@@ -545,22 +614,71 @@ object WebAppEnhancements {
             }
           }
 
+          function normalizeSearchText(s) {
+            var base = String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
+            if (base.normalize) {
+              base = base.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            } else {
+              base = base
+                .replace(/\u00e1/g, 'a')
+                .replace(/\u00e9/g, 'e')
+                .replace(/\u00ed/g, 'i')
+                .replace(/\u00f3/g, 'o')
+                .replace(/\u00fa/g, 'u')
+                .replace(/\u00f1/g, 'n');
+            }
+            return base;
+          }
+
           async function fetchUniqueSavedLogos() {
-            var seen = {};
+            var byUrl = {};
             var list = [];
-            function addUrl(u) {
+            function addEntry(u, nameText, cats) {
               var clean = (u || '').trim();
               if (!clean || !/^https?:\/\//i.test(clean)) return;
-              if (seen[clean]) return;
-              seen[clean] = true;
-              list.push(clean);
+              var entry = byUrl[clean];
+              if (!entry) {
+                var urlSlug = '';
+                try {
+                  urlSlug = decodeURIComponent(clean.split('?')[0].split('/').pop() || '');
+                } catch (_u) {}
+                entry = {
+                  url: clean,
+                  parts: [],
+                  seenParts: {},
+                  label: ''
+                };
+                if (urlSlug) {
+                  entry.parts.push(normalizeSearchText(urlSlug.replace(/[-_.]+/g, ' ')));
+                }
+                byUrl[clean] = entry;
+                list.push(entry);
+              }
+              var n = String(nameText || '').trim();
+              if (n && n.toLowerCase() !== 'sin nombre') {
+                var normN = normalizeSearchText(n);
+                if (normN && !entry.seenParts[normN]) {
+                  entry.seenParts[normN] = true;
+                  entry.parts.push(normN);
+                  if (!entry.label) entry.label = n;
+                }
+              }
+              if (Array.isArray(cats)) {
+                for (var ci = 0; ci < cats.length; ci++) {
+                  var normC = normalizeSearchText(String(cats[ci] || '').replace(/-/g, ' '));
+                  if (normC && !entry.seenParts['c:' + normC]) {
+                    entry.seenParts['c:' + normC] = true;
+                    entry.parts.push(normC);
+                  }
+                }
+              }
             }
 
             var cfg = getSupabaseConfig();
             if (cfg) {
               try {
                 var resp = await fetch(
-                  cfg.url + '/rest/v1/ca?select=id,categoria&order=id.asc',
+                  cfg.url + '/rest/v1/ca?select=id,nombre,categoria&order=id.asc',
                   {
                     headers: {
                       'apikey': cfg.key,
@@ -573,7 +691,9 @@ object WebAppEnhancements {
                   if (Array.isArray(rows)) {
                     for (var i = 0; i < rows.length; i++) {
                       var meta = parseCategoriaMeta(rows[i].categoria);
-                      if (meta.logo) addUrl(meta.logo);
+                      if (meta.logo) {
+                        addEntry(meta.logo, rows[i].nombre, meta.categorias);
+                      }
                     }
                   }
                 }
@@ -582,7 +702,23 @@ object WebAppEnhancements {
 
             var domLogos = document.querySelectorAll('img.ca-logo');
             for (var d = 0; d < domLogos.length; d++) {
-              addUrl(domLogos[d].getAttribute('src') || domLogos[d].src);
+              var domUrl = domLogos[d].getAttribute('src') || domLogos[d].src;
+              var domName = '';
+              var domCats = [];
+              var domCard = typeof domLogos[d].closest === 'function' ? domLogos[d].closest('.ca-card') : null;
+              if (domCard) {
+                var ta = domCard.querySelector('.nombre-textarea');
+                if (ta) domName = ta.value || ta.getAttribute('data-old') || '';
+                var chips = domCard.querySelectorAll('.categoria-chip');
+                for (var ch = 0; ch < chips.length; ch++) {
+                  if (chips[ch].textContent) domCats.push(chips[ch].textContent);
+                }
+              }
+              addEntry(domUrl, domName, domCats);
+            }
+
+            for (var k = 0; k < list.length; k++) {
+              list[k].searchText = list[k].parts.join(' ');
             }
             return list;
           }
@@ -661,44 +797,112 @@ object WebAppEnhancements {
               btnBack.textContent = '← Volver';
               btnBack.onclick = renderMainChoices;
 
+              var searchWrap = document.createElement('div');
+              searchWrap.className = 'nacho-lp-search-wrap';
+
+              var searchInput = document.createElement('input');
+              searchInput.type = 'search';
+              searchInput.className = 'nacho-lp-search';
+              searchInput.placeholder = 'Buscar logo (ej: Toyota)...';
+              searchInput.setAttribute('aria-label', 'Buscar logo guardado');
+              searchInput.setAttribute('autocomplete', 'off');
+              searchInput.setAttribute('autocapitalize', 'off');
+              searchInput.setAttribute('spellcheck', 'false');
+
+              var clearBtn = document.createElement('button');
+              clearBtn.type = 'button';
+              clearBtn.className = 'nacho-lp-search-clear';
+              clearBtn.setAttribute('aria-label', 'Limpiar búsqueda');
+              clearBtn.textContent = '×';
+
+              searchWrap.appendChild(searchInput);
+              searchWrap.appendChild(clearBtn);
+
               var status = document.createElement('p');
               status.className = 'nacho-lp-status';
               status.textContent = 'Cargando logos guardados...';
 
               body.appendChild(btnBack);
+              body.appendChild(searchWrap);
               body.appendChild(status);
 
               var logos = await fetchUniqueSavedLogos();
               if (!logos.length) {
+                searchWrap.style.display = 'none';
                 status.textContent = 'Aún no hay logos guardados en otros carros.';
                 return;
               }
 
-              status.className = 'nacho-lp-meta';
-              status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles');
-
               var grid = document.createElement('div');
               grid.className = 'nacho-lp-grid';
+              body.appendChild(grid);
 
-              for (var i = 0; i < logos.length; i++) {
-                (function(url) {
-                  var item = document.createElement('button');
-                  item.type = 'button';
-                  item.className = 'nacho-lp-item';
-                  item.setAttribute('aria-label', 'Usar logo guardado');
-                  var img = document.createElement('img');
-                  img.src = url;
-                  img.alt = 'Logo guardado';
-                  img.loading = 'lazy';
-                  item.appendChild(img);
-                  item.onclick = function() {
-                    saveExistingLogoToCar(carId, url, status);
-                  };
-                  grid.appendChild(item);
-                })(logos[i]);
+              function renderFilteredGrid(rawQuery) {
+                var qRaw = String(rawQuery || '').trim();
+                var qNorm = normalizeSearchText(qRaw);
+                var tokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
+                if (clearBtn.classList) {
+                  if (qRaw) clearBtn.classList.add('nacho-visible');
+                  else clearBtn.classList.remove('nacho-visible');
+                }
+
+                var matched = [];
+                for (var i = 0; i < logos.length; i++) {
+                  var entry = logos[i];
+                  var ok = true;
+                  for (var t = 0; t < tokens.length; t++) {
+                    if (entry.searchText.indexOf(tokens[t]) === -1) {
+                      ok = false;
+                      break;
+                    }
+                  }
+                  if (ok) matched.push(entry);
+                }
+
+                grid.innerHTML = '';
+                if (!matched.length) {
+                  status.className = 'nacho-lp-status';
+                  status.textContent = 'No se encontraron logos para "' + qRaw + '".';
+                  return;
+                }
+
+                status.className = 'nacho-lp-meta';
+                if (tokens.length) {
+                  status.textContent = matched.length + (matched.length === 1 ? ' coincidencia de ' : ' coincidencias de ') + logos.length + ' logos';
+                } else {
+                  status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles');
+                }
+
+                for (var j = 0; j < matched.length; j++) {
+                  (function(entry) {
+                    var item = document.createElement('button');
+                    item.type = 'button';
+                    item.className = 'nacho-lp-item';
+                    item.setAttribute('aria-label', entry.label ? ('Usar logo: ' + entry.label) : 'Usar logo guardado');
+                    if (entry.label) item.title = entry.label;
+                    var img = document.createElement('img');
+                    img.src = entry.url;
+                    img.alt = entry.label || 'Logo guardado';
+                    img.loading = 'lazy';
+                    item.appendChild(img);
+                    item.onclick = function() {
+                      saveExistingLogoToCar(carId, entry.url, status);
+                    };
+                    grid.appendChild(item);
+                  })(matched[j]);
+                }
               }
 
-              body.appendChild(grid);
+              searchInput.addEventListener('input', function() {
+                renderFilteredGrid(searchInput.value);
+              });
+              clearBtn.onclick = function() {
+                searchInput.value = '';
+                renderFilteredGrid('');
+                try { searchInput.focus(); } catch (_e) {}
+              };
+
+              renderFilteredGrid('');
             }
 
             overlay.addEventListener('click', function(ev) {
