@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v16';
+          var STYLE_ID = 'nacho-elegance-theme-v17';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14', 'nacho-elegance-theme-v15'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14', 'nacho-elegance-theme-v15', 'nacho-elegance-theme-v16'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -66,9 +66,9 @@ object WebEleganceTheme {
               '  -webkit-backdrop-filter: none !important;',
               '}',
 
-              /* View toggle buttons — override ALL styles.css :hover/:focus/:active so button never stays sunken/dark */
-              '#btnPaginaPrincipal, #btnPaginaPrincipal:hover, #btnPaginaPrincipal:focus, #btnPaginaPrincipal:focus-visible, #btnPaginaPrincipal:active,',
-              '#btnVistaGeneral, #btnVistaGeneral:hover, #btnVistaGeneral:focus, #btnVistaGeneral:focus-visible, #btnVistaGeneral:active {',
+              /* View toggle buttons — override ALL styles.css :hover/:focus/:active/.nacho-pressed so button never stays stuck or sunken */
+              '#btnPaginaPrincipal, #btnPaginaPrincipal:hover, #btnPaginaPrincipal:focus, #btnPaginaPrincipal:focus-visible, #btnPaginaPrincipal:active, #btnPaginaPrincipal.nacho-pressed,',
+              '#btnVistaGeneral, #btnVistaGeneral:hover, #btnVistaGeneral:focus, #btnVistaGeneral:focus-visible, #btnVistaGeneral:active, #btnVistaGeneral.nacho-pressed {',
               '  background: rgba(15, 23, 42, 0.88) !important;',
               '  background-image: linear-gradient(135deg, rgba(30, 41, 59, 0.94) 0%, rgba(15, 23, 42, 0.94) 100%) !important;',
               '  color: #F1F5F9 !important;',
@@ -77,18 +77,24 @@ object WebEleganceTheme {
               '  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;',
               '  font-weight: 700 !important;',
               '  transform: none !important;',
+              '  scale: 1 !important;',
+              '  opacity: 1 !important;',
+              '  transition: none !important;',
               '  filter: none !important;',
               '  backdrop-filter: none !important;',
               '  -webkit-backdrop-filter: none !important;',
               '}',
-              '#btnPaginaPrincipal.vista-activa, #btnPaginaPrincipal.vista-activa:hover, #btnPaginaPrincipal.vista-activa:focus, #btnPaginaPrincipal.vista-activa:focus-visible, #btnPaginaPrincipal.vista-activa:active,',
-              '#btnVistaGeneral.vista-activa, #btnVistaGeneral.vista-activa:hover, #btnVistaGeneral.vista-activa:focus, #btnVistaGeneral.vista-activa:focus-visible, #btnVistaGeneral.vista-activa:active {',
+              '#btnPaginaPrincipal.vista-activa, #btnPaginaPrincipal.vista-activa:hover, #btnPaginaPrincipal.vista-activa:focus, #btnPaginaPrincipal.vista-activa:focus-visible, #btnPaginaPrincipal.vista-activa:active, #btnPaginaPrincipal.vista-activa.nacho-pressed,',
+              '#btnVistaGeneral.vista-activa, #btnVistaGeneral.vista-activa:hover, #btnVistaGeneral.vista-activa:focus, #btnVistaGeneral.vista-activa:focus-visible, #btnVistaGeneral.vista-activa:active, #btnVistaGeneral.vista-activa.nacho-pressed {',
               '  background: #0D9488 !important;',
               '  background-image: linear-gradient(135deg, #0D9488 0%, #059669 100%) !important;',
               '  color: #FFFFFF !important;',
               '  border: 1px solid rgba(94, 234, 212, 0.48) !important;',
               '  box-shadow: 0 5px 14px rgba(13, 148, 136, 0.40), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;',
               '  transform: none !important;',
+              '  scale: 1 !important;',
+              '  opacity: 1 !important;',
+              '  transition: none !important;',
               '  filter: none !important;',
               '}',
 
@@ -313,12 +319,20 @@ object WebEleganceTheme {
               '  padding: 2px 6px 3px 6px !important;',
               '  gap: 2px !important;',
               '}',
+              '#ca-container:not(.vista-general):not(.vista-categoria) .ca-card:not(.vista-individual):not(.ca-card-seleccion) {',
+              '  content-visibility: auto !important;',
+              '  contain-intrinsic-size: auto 235px !important;',
+              '}',
               '#ca-container:not(.vista-general):not(.vista-categoria) .ca-card > img {',
               '  aspect-ratio: 16 / 9 !important;',
               '}',
               '#ca-container.vista-categoria .ca-card {',
               '  padding: 3px 5px 4px 5px !important;',
               '  gap: 2px !important;',
+              '}',
+              '#ca-container.vista-categoria .ca-card:not(.vista-individual):not(.ca-card-seleccion) {',
+              '  content-visibility: auto !important;',
+              '  contain-intrinsic-size: auto 215px !important;',
               '}',
               '#ca-container.vista-categoria .ca-card > img {',
               '  aspect-ratio: 16 / 10 !important;',
@@ -603,7 +617,7 @@ object WebEleganceTheme {
               '  -webkit-tap-highlight-color: transparent !important;',
               '  transition: scale 55ms ease-out, opacity 55ms ease-out !important;',
               '}',
-              ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(:disabled):not([aria-disabled="true"]).nacho-pressed {',
+              ':is(button, .btn, [role="button"], [role="menuitem"], label.btn, a.btn, .dropdown-item, .dropdown-item-cat, .btn-cat-nombre, .btn-editar-categoria-item, .btn-carrusel, .ca-logo, .ca-logo-placeholder, .btn-papelera-imagen, .btn-preview-general, .check-mantener-vista, .lens-trigger, #nacho-android-update-btn, .nacho-lp-btn, .nacho-lp-item, .nacho-lp-close, .nacho-lp-search-clear):not(.btn-vista):not(:disabled):not([aria-disabled="true"]).nacho-pressed {',
               '  scale: 0.92 !important;',
               '  opacity: 0.70 !important;',
               '}',

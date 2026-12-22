@@ -701,7 +701,7 @@ object WebAppEnhancements {
                 trimmed.etag[eKeys[i]] = cache.etag[eKeys[i]];
               }
               var rKeys = Object.keys(cache.rgb || {});
-              var rStart = Math.max(0, rKeys.length - 300);
+              var rStart = Math.max(0, rKeys.length - 450);
               for (var j = rStart; j < rKeys.length; j++) {
                 trimmed.rgb[rKeys[j]] = cache.rgb[rKeys[j]];
               }
@@ -731,12 +731,20 @@ object WebAppEnhancements {
             }
           }
 
-          function toLogoThumbUrl(url) {
+          function insertCloudinaryTransform(url, transform) {
             var m = String(url || '').match(/^(https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/i);
-            if (m && !/^w_16,h_16,/.test(m[2])) {
-              return m[1] + 'w_16,h_16,c_pad,b_white,f_png/' + m[2];
+            if (m && m[2].indexOf(transform) !== 0 && !/^(w_\d+,h_\d+,)/.test(m[2])) {
+              return m[1] + transform + '/' + m[2];
             }
             return url;
+          }
+
+          function toLogoThumbUrl(url) {
+            return insertCloudinaryTransform(url, 'w_16,h_16,c_pad,b_white,f_png');
+          }
+
+          function toLogoDisplayThumbUrl(url) {
+            return insertCloudinaryTransform(url, 'w_160,h_160,c_limit,q_auto,f_auto');
           }
 
           function encodeRgbBase64(bytes) {
@@ -794,7 +802,7 @@ object WebAppEnhancements {
                 finished = true;
                 resolve(res);
               }
-              var timer = setTimeout(function() { done(''); }, 3500);
+              var timer = setTimeout(function() { done(''); }, 2500);
               try {
                 var img = new Image();
                 img.crossOrigin = 'anonymous';
@@ -834,20 +842,13 @@ object WebAppEnhancements {
             });
           }
 
-          async function fetchHeadEtag(url) {
-            try {
-              var controller = typeof AbortController === 'function' ? new AbortController() : null;
-              var timer = controller ? setTimeout(function() { controller.abort(); }, 3500) : null;
-              var opts = { method: 'HEAD' };
-              if (controller) opts.signal = controller.signal;
-              var resp = await fetch(url, opts);
-              if (timer) clearTimeout(timer);
-              if (!resp || !resp.ok || !resp.headers) return '';
-              var etag = (resp.headers.get('etag') || '').replace(/W\//i, '').replace(/"/g, '').trim();
-              return etag ? ('e:' + etag) : '';
-            } catch (_e) {
-              return '';
-            }
+          window.__nachoLogoFpFailed = window.__nachoLogoFpFailed || {};
+
+          function getCachedLogoRgb(cache, url) {
+            if (cache.rgb && cache.rgb[url]) return cache.rgb[url];
+            var etag = cache.etag && cache.etag[url];
+            if (etag && cache.rgb && cache.rgb[etag]) return cache.rgb[etag];
+            return '';
           }
 
           async function runWithConcurrency(items, limit, worker) {
@@ -883,8 +884,7 @@ object WebAppEnhancements {
             var visualUnique = [];
             for (var j = 0; j < etagUnique.length; j++) {
               var cand = etagUnique[j];
-              var rgbKey = cand._etag || cand.url;
-              var b64 = cache.rgb[rgbKey] || '';
+              var b64 = getCachedLogoRgb(cache, cand.url);
               var vec = b64 ? decodeRgbBase64(b64) : null;
               var merged = false;
               if (vec) {
@@ -901,10 +901,13 @@ object WebAppEnhancements {
                 visualUnique.push(cand);
               }
             }
+            for (var m = 0; m < visualUnique.length; m++) {
+              visualUnique[m].searchText = visualUnique[m].parts.join(' ');
+            }
             return visualUnique;
           }
 
-          async function fetchUniqueSavedLogos(onProgress) {
+          async function fetchRawSavedLogos() {
             var byUrl = {};
             var list = [];
             function addEntry(u, nameText, cats) {
@@ -948,30 +951,49 @@ object WebAppEnhancements {
               }
             }
 
-            var cfg = getSupabaseConfig();
-            if (cfg) {
-              try {
-                var resp = await fetch(
-                  cfg.url + '/rest/v1/ca?select=id,nombre,categoria&order=id.asc',
-                  {
-                    headers: {
-                      'apikey': cfg.key,
-                      'Authorization': 'Bearer ' + cfg.key
+            var loadedFromCache = false;
+            try {
+              var cachedCatalog = window.__nachoCatalogCache;
+              if (cachedCatalog && typeof cachedCatalog.body === 'string' && cachedCatalog.body.charAt(0) === '[') {
+                var cachedRows = JSON.parse(cachedCatalog.body);
+                if (Array.isArray(cachedRows) && cachedRows.length > 0) {
+                  for (var cr = 0; cr < cachedRows.length; cr++) {
+                    var cMeta = parseCategoriaMeta(cachedRows[cr].categoria);
+                    if (cMeta.logo) {
+                      addEntry(cMeta.logo, cachedRows[cr].nombre, cMeta.categorias);
                     }
                   }
-                );
-                if (resp.ok) {
-                  var rows = await resp.json();
-                  if (Array.isArray(rows)) {
-                    for (var i = 0; i < rows.length; i++) {
-                      var meta = parseCategoriaMeta(rows[i].categoria);
-                      if (meta.logo) {
-                        addEntry(meta.logo, rows[i].nombre, meta.categorias);
+                  loadedFromCache = true;
+                }
+              }
+            } catch (_cErr) {}
+
+            if (!loadedFromCache) {
+              var cfg = getSupabaseConfig();
+              if (cfg) {
+                try {
+                  var resp = await fetch(
+                    cfg.url + '/rest/v1/ca?select=id,nombre,categoria&order=id.asc',
+                    {
+                      headers: {
+                        'apikey': cfg.key,
+                        'Authorization': 'Bearer ' + cfg.key
+                      }
+                    }
+                  );
+                  if (resp.ok) {
+                    var rows = await resp.json();
+                    if (Array.isArray(rows)) {
+                      for (var i = 0; i < rows.length; i++) {
+                        var meta = parseCategoriaMeta(rows[i].categoria);
+                        if (meta.logo) {
+                          addEntry(meta.logo, rows[i].nombre, meta.categorias);
+                        }
                       }
                     }
                   }
-                }
-              } catch (_e) {}
+                } catch (_e) {}
+              }
             }
 
             var domLogos = document.querySelectorAll('img.ca-logo');
@@ -990,65 +1012,40 @@ object WebAppEnhancements {
               }
               addEntry(domUrl, domName, domCats);
             }
+            return list;
+          }
 
-            var cache = loadLogoFpCache();
-            var cacheDirty = false;
-            var needEtag = [];
-            for (var ei = 0; ei < list.length; ei++) {
-              if (!cache.etag[list[ei].url]) needEtag.push(list[ei]);
-            }
-            if (needEtag.length > 0) {
-              var doneEtag = 0;
-              if (typeof onProgress === 'function') {
-                onProgress('Agrupando logos repetidos... (0/' + needEtag.length + ')');
-              }
-              await runWithConcurrency(needEtag, 8, async function(item) {
-                var etag = await fetchHeadEtag(item.url);
-                if (etag) {
-                  cache.etag[item.url] = etag;
-                  cacheDirty = true;
-                }
-                doneEtag++;
-                if (typeof onProgress === 'function' && (doneEtag % 10 === 0 || doneEtag === needEtag.length)) {
-                  onProgress('Agrupando logos repetidos... (' + doneEtag + '/' + needEtag.length + ')');
-                }
-              });
-            }
-
-            var afterEtag = dedupeLogosByEtagAndVisual(list, cache);
+          async function fingerprintMissingLogos(rawList, cache, onProgress) {
+            var failed = window.__nachoLogoFpFailed || (window.__nachoLogoFpFailed = {});
             var needRgb = [];
-            for (var ri = 0; ri < afterEtag.length; ri++) {
-              var rk = afterEtag[ri]._etag || afterEtag[ri].url;
-              if (!cache.rgb[rk]) needRgb.push(afterEtag[ri]);
-            }
-            if (needRgb.length > 0) {
-              var doneRgb = 0;
-              if (typeof onProgress === 'function') {
-                onProgress('Comparando imágenes de logos... (0/' + needRgb.length + ')');
+            for (var ri = 0; ri < rawList.length; ri++) {
+              var u = rawList[ri].url;
+              if (!getCachedLogoRgb(cache, u) && !failed[u]) {
+                needRgb.push(rawList[ri]);
               }
-              await runWithConcurrency(needRgb, 8, async function(item) {
-                var key = item._etag || item.url;
-                var b64 = await computeLogoRgbFingerprint(item.url);
-                if (b64) {
-                  cache.rgb[key] = b64;
-                  cacheDirty = true;
-                }
-                doneRgb++;
-                if (typeof onProgress === 'function' && (doneRgb % 8 === 0 || doneRgb === needRgb.length)) {
-                  onProgress('Comparando imágenes de logos... (' + doneRgb + '/' + needRgb.length + ')');
-                }
-              });
             }
+            if (!needRgb.length) return false;
 
+            var cacheDirty = false;
+            var doneRgb = 0;
+            if (typeof onProgress === 'function') {
+              onProgress(doneRgb, needRgb.length);
+            }
+            await runWithConcurrency(needRgb, 16, async function(item) {
+              var b64 = await computeLogoRgbFingerprint(item.url);
+              if (b64) {
+                cache.rgb[item.url] = b64;
+                cacheDirty = true;
+              } else {
+                failed[item.url] = true;
+              }
+              doneRgb++;
+              if (typeof onProgress === 'function' && (doneRgb % 12 === 0 || doneRgb === needRgb.length)) {
+                onProgress(doneRgb, needRgb.length);
+              }
+            });
             if (cacheDirty) saveLogoFpCache(cache);
-
-            var uniqueList = dedupeLogosByEtagAndVisual(list, cache);
-            for (var k = 0; k < uniqueList.length; k++) {
-              uniqueList[k].searchText = uniqueList[k].parts.join(' ');
-              delete uniqueList[k]._vec;
-              delete uniqueList[k]._etag;
-            }
-            return uniqueList;
+            return cacheDirty;
           }
 
           function openLogoPickerModal(carId, currentLogo, fileInput, origInputClick) {
@@ -1154,21 +1151,22 @@ object WebAppEnhancements {
               body.appendChild(searchWrap);
               body.appendChild(status);
 
-              var logos = await fetchUniqueSavedLogos(function(msg) {
-                if (status && status.isConnected) {
-                  status.textContent = msg;
-                }
-              });
+              var rawLogos = await fetchRawSavedLogos();
               if (!body || !body.isConnected || !status.isConnected) return;
-              if (!logos.length) {
+              if (!rawLogos.length) {
                 searchWrap.style.display = 'none';
                 status.textContent = 'Aún no hay logos guardados en otros carros.';
                 return;
               }
 
+              var cache = loadLogoFpCache();
+              var logos = dedupeLogosByEtagAndVisual(rawLogos, cache);
+
               var grid = document.createElement('div');
               grid.className = 'nacho-lp-grid';
               body.appendChild(grid);
+
+              var dedupeStatusSuffix = '';
 
               function renderFilteredGrid(rawQuery) {
                 var qRaw = String(rawQuery || '').trim();
@@ -1201,9 +1199,9 @@ object WebAppEnhancements {
 
                 status.className = 'nacho-lp-meta';
                 if (tokens.length) {
-                  status.textContent = matched.length + (matched.length === 1 ? ' coincidencia de ' : ' coincidencias de ') + logos.length + ' logos';
+                  status.textContent = matched.length + (matched.length === 1 ? ' coincidencia de ' : ' coincidencias de ') + logos.length + ' logos' + dedupeStatusSuffix;
                 } else {
-                  status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles');
+                  status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles') + dedupeStatusSuffix;
                 }
 
                 for (var j = 0; j < matched.length; j++) {
@@ -1214,9 +1212,10 @@ object WebAppEnhancements {
                     item.setAttribute('aria-label', entry.label ? ('Usar logo: ' + entry.label) : 'Usar logo guardado');
                     if (entry.label) item.title = entry.label;
                     var img = document.createElement('img');
-                    img.src = entry.url;
+                    img.src = toLogoDisplayThumbUrl(entry.url);
                     img.alt = entry.label || 'Logo guardado';
                     img.loading = 'lazy';
+                    img.decoding = 'async';
                     item.appendChild(img);
                     item.onclick = function() {
                       saveExistingLogoToCar(carId, entry.url, status);
@@ -1235,7 +1234,30 @@ object WebAppEnhancements {
                 try { searchInput.focus(); } catch (_e) {}
               };
 
+              // Render immediately using cached fingerprints (zero blank wait)
               renderFilteredGrid('');
+
+              // Fingerprint any new/uncached logos in the background and collapse duplicates smoothly
+              var prevCount = logos.length;
+              var updatedCache = await fingerprintMissingLogos(rawLogos, cache, function(done, total) {
+                if (!status || !status.isConnected) return;
+                dedupeStatusSuffix = ' · quitando repetidos (' + done + '/' + total + ')';
+                if (!searchInput.value) {
+                  status.textContent = logos.length + (logos.length === 1 ? ' logo disponible' : ' logos disponibles') + dedupeStatusSuffix;
+                }
+              });
+              dedupeStatusSuffix = '';
+              if (!body || !body.isConnected || !status.isConnected) return;
+              if (updatedCache) {
+                logos = dedupeLogosByEtagAndVisual(rawLogos, cache);
+                if (logos.length !== prevCount) {
+                  renderFilteredGrid(searchInput.value);
+                } else {
+                  status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles');
+                }
+              } else {
+                status.textContent = logos.length + (logos.length === 1 ? ' logo único disponible' : ' logos únicos disponibles');
+              }
             }
 
             overlay.addEventListener('click', function(ev) {
@@ -1578,6 +1600,9 @@ object WebAppEnhancements {
               if (!target || typeof target.closest !== 'function') return null;
               var el = target.closest(BTN_SEL);
               if (!el || el.disabled || (el.getAttribute && el.getAttribute('aria-disabled') === 'true')) {
+                return null;
+              }
+              if (el.id === 'btnPaginaPrincipal' || el.id === 'btnVistaGeneral' || (el.classList && el.classList.contains('btn-vista'))) {
                 return null;
               }
               return el;
