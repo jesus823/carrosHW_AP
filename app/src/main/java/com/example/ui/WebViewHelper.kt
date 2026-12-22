@@ -692,6 +692,9 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
               if (window.__nachoSyncEnhancements) {
                 window.__nachoSyncEnhancements();
               }
+              if (window.__nachoSyncReorderButton) {
+                window.__nachoSyncReorderButton();
+              }
               if (!container) return;
 
               if (container.getAttribute('data-nacho-fondo-styled') !== 'true') {
@@ -850,6 +853,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
         webView.evaluateJavascript(WebEleganceTheme.buildJsInjector(), null)
     }
     webView.evaluateJavascript(WebAppEnhancements.buildJsInjector(), null)
+    webView.evaluateJavascript(WebReorderOverlay.buildJsInjector(), null)
     webView.evaluateJavascript(js, null)
 }
 
