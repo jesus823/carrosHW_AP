@@ -675,7 +675,236 @@ object WebAppEnhancements {
             return base;
           }
 
-          async function fetchUniqueSavedLogos() {
+          var LOGO_FP_CACHE_KEY = 'nacho_logo_fp_v1';
+
+          function loadLogoFpCache() {
+            try {
+              var raw = localStorage.getItem(LOGO_FP_CACHE_KEY);
+              if (!raw) return { etag: {}, rgb: {} };
+              var parsed = JSON.parse(raw);
+              if (parsed && typeof parsed === 'object') {
+                return {
+                  etag: parsed.etag && typeof parsed.etag === 'object' ? parsed.etag : {},
+                  rgb: parsed.rgb && typeof parsed.rgb === 'object' ? parsed.rgb : {}
+                };
+              }
+            } catch (_e) {}
+            return { etag: {}, rgb: {} };
+          }
+
+          function saveLogoFpCache(cache) {
+            try {
+              var trimmed = { etag: {}, rgb: {} };
+              var eKeys = Object.keys(cache.etag || {});
+              var eStart = Math.max(0, eKeys.length - 400);
+              for (var i = eStart; i < eKeys.length; i++) {
+                trimmed.etag[eKeys[i]] = cache.etag[eKeys[i]];
+              }
+              var rKeys = Object.keys(cache.rgb || {});
+              var rStart = Math.max(0, rKeys.length - 300);
+              for (var j = rStart; j < rKeys.length; j++) {
+                trimmed.rgb[rKeys[j]] = cache.rgb[rKeys[j]];
+              }
+              localStorage.setItem(LOGO_FP_CACHE_KEY, JSON.stringify(trimmed));
+            } catch (_e) {}
+          }
+
+          function mergeLogoEntry(target, source) {
+            if (!target || !source || target === source) return;
+            if (!target.label && source.label) target.label = source.label;
+            var keys = Object.keys(source.seenParts || {});
+            for (var k = 0; k < keys.length; k++) {
+              if (!target.seenParts[keys[k]]) {
+                target.seenParts[keys[k]] = true;
+              }
+            }
+            var existing = {};
+            for (var p = 0; p < target.parts.length; p++) {
+              existing[target.parts[p]] = true;
+            }
+            for (var q = 0; q < source.parts.length; q++) {
+              var part = source.parts[q];
+              if (part && !existing[part]) {
+                existing[part] = true;
+                target.parts.push(part);
+              }
+            }
+          }
+
+          function toLogoThumbUrl(url) {
+            var m = String(url || '').match(/^(https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\/)(.*)$/i);
+            if (m && !/^w_16,h_16,/.test(m[2])) {
+              return m[1] + 'w_16,h_16,c_pad,b_white,f_png/' + m[2];
+            }
+            return url;
+          }
+
+          function encodeRgbBase64(bytes) {
+            if (!bytes || !bytes.length || typeof btoa !== 'function') return '';
+            var bin = '';
+            for (var i = 0; i < bytes.length; i++) {
+              bin += String.fromCharCode(bytes[i]);
+            }
+            return btoa(bin);
+          }
+
+          function decodeRgbBase64(b64) {
+            if (!b64 || typeof atob !== 'function') return null;
+            try {
+              var bin = atob(b64);
+              var arr = new Uint8Array(bin.length);
+              for (var i = 0; i < bin.length; i++) {
+                arr[i] = bin.charCodeAt(i);
+              }
+              return arr;
+            } catch (_e) {
+              return null;
+            }
+          }
+
+          function areLogoRgbSimilar(a, b) {
+            if (!a || !b || a.length !== b.length || a.length < 3) return false;
+            var totalDiff = 0;
+            var fgDiff = 0;
+            var fgChannels = 0;
+            for (var i = 0; i < a.length; i += 3) {
+              var dr = Math.abs(a[i] - b[i]);
+              var dg = Math.abs(a[i + 1] - b[i + 1]);
+              var db = Math.abs(a[i + 2] - b[i + 2]);
+              var d = dr + dg + db;
+              totalDiff += d;
+              var isWhiteBg =
+                a[i] > 240 && a[i + 1] > 240 && a[i + 2] > 240 &&
+                b[i] > 240 && b[i + 1] > 240 && b[i + 2] > 240;
+              if (!isWhiteBg) {
+                fgDiff += d;
+                fgChannels += 3;
+              }
+            }
+            var totalMad = totalDiff / a.length;
+            var fgMad = fgChannels > 0 ? (fgDiff / fgChannels) : 0;
+            return totalMad <= 8.0 && fgMad <= 18.0;
+          }
+
+          function computeLogoRgbFingerprint(url) {
+            return new Promise(function(resolve) {
+              var finished = false;
+              function done(res) {
+                if (finished) return;
+                finished = true;
+                resolve(res);
+              }
+              var timer = setTimeout(function() { done(''); }, 3500);
+              try {
+                var img = new Image();
+                img.crossOrigin = 'anonymous';
+                img.onload = function() {
+                  clearTimeout(timer);
+                  try {
+                    var canvas = document.createElement('canvas');
+                    canvas.width = 16;
+                    canvas.height = 16;
+                    var ctx = canvas.getContext('2d');
+                    if (!ctx) { done(''); return; }
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, 16, 16);
+                    ctx.drawImage(img, 0, 0, 16, 16);
+                    var data = ctx.getImageData(0, 0, 16, 16).data;
+                    var rgb = new Uint8Array(256 * 3);
+                    for (var i = 0, j = 0; i < data.length; i += 4, j += 3) {
+                      var alpha = data[i + 3] / 255;
+                      rgb[j] = Math.round(data[i] * alpha + 255 * (1 - alpha));
+                      rgb[j + 1] = Math.round(data[i + 1] * alpha + 255 * (1 - alpha));
+                      rgb[j + 2] = Math.round(data[i + 2] * alpha + 255 * (1 - alpha));
+                    }
+                    done(encodeRgbBase64(rgb));
+                  } catch (_c) {
+                    done('');
+                  }
+                };
+                img.onerror = function() {
+                  clearTimeout(timer);
+                  done('');
+                };
+                img.src = toLogoThumbUrl(url);
+              } catch (_e) {
+                clearTimeout(timer);
+                done('');
+              }
+            });
+          }
+
+          async function fetchHeadEtag(url) {
+            try {
+              var controller = typeof AbortController === 'function' ? new AbortController() : null;
+              var timer = controller ? setTimeout(function() { controller.abort(); }, 3500) : null;
+              var opts = { method: 'HEAD' };
+              if (controller) opts.signal = controller.signal;
+              var resp = await fetch(url, opts);
+              if (timer) clearTimeout(timer);
+              if (!resp || !resp.ok || !resp.headers) return '';
+              var etag = (resp.headers.get('etag') || '').replace(/W\//i, '').replace(/"/g, '').trim();
+              return etag ? ('e:' + etag) : '';
+            } catch (_e) {
+              return '';
+            }
+          }
+
+          async function runWithConcurrency(items, limit, worker) {
+            var idx = 0;
+            var workers = [];
+            var count = Math.min(limit, items.length);
+            for (var w = 0; w < count; w++) {
+              workers.push((async function() {
+                while (idx < items.length) {
+                  var current = idx++;
+                  await worker(items[current], current);
+                }
+              })());
+            }
+            await Promise.all(workers);
+          }
+
+          function dedupeLogosByEtagAndVisual(list, cache) {
+            var byEtag = {};
+            var etagUnique = [];
+            for (var i = 0; i < list.length; i++) {
+              var item = list[i];
+              var etag = cache.etag[item.url] || '';
+              item._etag = etag;
+              if (etag && byEtag[etag]) {
+                mergeLogoEntry(byEtag[etag], item);
+              } else {
+                if (etag) byEtag[etag] = item;
+                etagUnique.push(item);
+              }
+            }
+
+            var visualUnique = [];
+            for (var j = 0; j < etagUnique.length; j++) {
+              var cand = etagUnique[j];
+              var rgbKey = cand._etag || cand.url;
+              var b64 = cache.rgb[rgbKey] || '';
+              var vec = b64 ? decodeRgbBase64(b64) : null;
+              var merged = false;
+              if (vec) {
+                for (var u = 0; u < visualUnique.length; u++) {
+                  if (visualUnique[u]._vec && areLogoRgbSimilar(visualUnique[u]._vec, vec)) {
+                    mergeLogoEntry(visualUnique[u], cand);
+                    merged = true;
+                    break;
+                  }
+                }
+              }
+              if (!merged) {
+                cand._vec = vec;
+                visualUnique.push(cand);
+              }
+            }
+            return visualUnique;
+          }
+
+          async function fetchUniqueSavedLogos(onProgress) {
             var byUrl = {};
             var list = [];
             function addEntry(u, nameText, cats) {
@@ -762,10 +991,64 @@ object WebAppEnhancements {
               addEntry(domUrl, domName, domCats);
             }
 
-            for (var k = 0; k < list.length; k++) {
-              list[k].searchText = list[k].parts.join(' ');
+            var cache = loadLogoFpCache();
+            var cacheDirty = false;
+            var needEtag = [];
+            for (var ei = 0; ei < list.length; ei++) {
+              if (!cache.etag[list[ei].url]) needEtag.push(list[ei]);
             }
-            return list;
+            if (needEtag.length > 0) {
+              var doneEtag = 0;
+              if (typeof onProgress === 'function') {
+                onProgress('Agrupando logos repetidos... (0/' + needEtag.length + ')');
+              }
+              await runWithConcurrency(needEtag, 8, async function(item) {
+                var etag = await fetchHeadEtag(item.url);
+                if (etag) {
+                  cache.etag[item.url] = etag;
+                  cacheDirty = true;
+                }
+                doneEtag++;
+                if (typeof onProgress === 'function' && (doneEtag % 10 === 0 || doneEtag === needEtag.length)) {
+                  onProgress('Agrupando logos repetidos... (' + doneEtag + '/' + needEtag.length + ')');
+                }
+              });
+            }
+
+            var afterEtag = dedupeLogosByEtagAndVisual(list, cache);
+            var needRgb = [];
+            for (var ri = 0; ri < afterEtag.length; ri++) {
+              var rk = afterEtag[ri]._etag || afterEtag[ri].url;
+              if (!cache.rgb[rk]) needRgb.push(afterEtag[ri]);
+            }
+            if (needRgb.length > 0) {
+              var doneRgb = 0;
+              if (typeof onProgress === 'function') {
+                onProgress('Comparando imágenes de logos... (0/' + needRgb.length + ')');
+              }
+              await runWithConcurrency(needRgb, 8, async function(item) {
+                var key = item._etag || item.url;
+                var b64 = await computeLogoRgbFingerprint(item.url);
+                if (b64) {
+                  cache.rgb[key] = b64;
+                  cacheDirty = true;
+                }
+                doneRgb++;
+                if (typeof onProgress === 'function' && (doneRgb % 8 === 0 || doneRgb === needRgb.length)) {
+                  onProgress('Comparando imágenes de logos... (' + doneRgb + '/' + needRgb.length + ')');
+                }
+              });
+            }
+
+            if (cacheDirty) saveLogoFpCache(cache);
+
+            var uniqueList = dedupeLogosByEtagAndVisual(list, cache);
+            for (var k = 0; k < uniqueList.length; k++) {
+              uniqueList[k].searchText = uniqueList[k].parts.join(' ');
+              delete uniqueList[k]._vec;
+              delete uniqueList[k]._etag;
+            }
+            return uniqueList;
           }
 
           function openLogoPickerModal(carId, currentLogo, fileInput, origInputClick) {
@@ -871,7 +1154,12 @@ object WebAppEnhancements {
               body.appendChild(searchWrap);
               body.appendChild(status);
 
-              var logos = await fetchUniqueSavedLogos();
+              var logos = await fetchUniqueSavedLogos(function(msg) {
+                if (status && status.isConnected) {
+                  status.textContent = msg;
+                }
+              });
+              if (!body || !body.isConnected || !status.isConnected) return;
               if (!logos.length) {
                 searchWrap.style.display = 'none';
                 status.textContent = 'Aún no hay logos guardados en otros carros.';

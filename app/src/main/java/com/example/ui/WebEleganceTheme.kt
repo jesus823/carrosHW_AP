@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v15';
+          var STYLE_ID = 'nacho-elegance-theme-v16';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14', 'nacho-elegance-theme-v15'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -537,7 +537,25 @@ object WebEleganceTheme {
               '  z-index: -1 !important;',
               '}',
 
-              /* Agregar existentes cards: keep exact home-page order (photo -> logo -> chip -> name -> number) */
+              /* Agregar existentes cards: keep exact home-page order (photo -> logo -> chip -> name -> number) and place checkbox in top-right above photo */
+              '#ca-container:not(.vista-general) .ca-card.ca-card-seleccion {',
+              '  position: relative !important;',
+              '  padding-top: 25px !important;',
+              '}',
+              '#ca-container:not(.vista-general) .ca-card.ca-card-seleccion .seleccion-checkbox {',
+              '  position: absolute !important;',
+              '  top: 4px !important;',
+              '  right: 6px !important;',
+              '  left: auto !important;',
+              '  bottom: auto !important;',
+              '  width: 17px !important;',
+              '  height: 17px !important;',
+              '  min-width: 0 !important;',
+              '  min-height: 0 !important;',
+              '  margin: 0 !important;',
+              '  z-index: 5 !important;',
+              '  cursor: pointer !important;',
+              '}',
               '#ca-container:not(.vista-general) .ca-card.ca-card-seleccion .ca-imagen-principal {',
               '  order: 1 !important;',
               '}',
