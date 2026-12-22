@@ -12,7 +12,7 @@ package com.example.ui
 object WebReorderOverlay {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-reorder-styles-v2';
+          var STYLE_ID = 'nacho-reorder-styles-v3';
           var BTN_ID = 'nacho-reorder-btn';
           var OVERLAY_ID = 'nachoReorderOverlay';
           var GHOST_ID = 'nachoReorderGhost';
@@ -27,8 +27,11 @@ object WebReorderOverlay {
           });
 
           function ensureStyles() {
-            var oldStyle = document.getElementById('nacho-reorder-styles-v1');
-            if (oldStyle && oldStyle.parentElement) oldStyle.parentElement.removeChild(oldStyle);
+            var oldIds = ['nacho-reorder-styles-v1', 'nacho-reorder-styles-v2'];
+            for (var oi = 0; oi < oldIds.length; oi++) {
+              var oldStyle = document.getElementById(oldIds[oi]);
+              if (oldStyle && oldStyle.parentElement) oldStyle.parentElement.removeChild(oldStyle);
+            }
             if (document.getElementById(STYLE_ID)) return;
             var style = document.createElement('style');
             style.id = STYLE_ID;
@@ -220,6 +223,30 @@ object WebReorderOverlay {
               '  border: 2.5px dashed #FACC15 !important;',
               '  background: rgba(250, 204, 21, 0.18) !important;',
               '  transform: scale(0.94);',
+              '}',
+              '@keyframes nachoRoFadeOutYellow {',
+              '  0% {',
+              '    border: 3.5px solid #FACC15;',
+              '    background: #FEF9C3;',
+              '    box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.90), 0 0 24px rgba(250, 204, 21, 0.95);',
+              '    transform: scale(1.07);',
+              '  }',
+              '  25% {',
+              '    border: 3px solid #FACC15;',
+              '    background: #FEFCE8;',
+              '    box-shadow: 0 0 0 2.5px rgba(250, 204, 21, 0.78), 0 0 18px rgba(250, 204, 21, 0.72);',
+              '    transform: scale(1.02);',
+              '  }',
+              '  100% {',
+              '    border: 1.5px solid rgba(34, 211, 238, 0.60);',
+              '    background: #FFFFFF;',
+              '    box-shadow: none;',
+              '    transform: scale(1);',
+              '  }',
+              '}',
+              '.nacho-ro-card.nacho-ro-landed {',
+              '  z-index: 5;',
+              '  animation: nachoRoFadeOutYellow 1.8s ease-out forwards;',
               '}',
               '.nacho-ro-card.nacho-ro-drop-target {',
               '  border: 3px solid #00F5D4 !important;',
@@ -846,7 +873,7 @@ object WebReorderOverlay {
               if (!ghostEl) return;
               var tx = Math.round(x - ghostW / 2);
               var ty = Math.round(y - ghostH / 2);
-              ghostEl.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(1.12)';
+              ghostEl.style.transform = 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(1.16)';
             }
 
             function updateHoverTarget(x, y) {
@@ -890,6 +917,21 @@ object WebReorderOverlay {
               setStatus('Desliza sobre otro carro y suelta', 'saving');
             }
 
+            function flashLandedYellow(cardEl) {
+              if (!cardEl || !cardEl.classList) return;
+              if (cardEl.__nachoLandTimer) {
+                clearTimeout(cardEl.__nachoLandTimer);
+                cardEl.__nachoLandTimer = null;
+              }
+              cardEl.classList.remove('nacho-ro-landed');
+              void cardEl.offsetWidth;
+              cardEl.classList.add('nacho-ro-landed');
+              cardEl.__nachoLandTimer = setTimeout(function() {
+                cardEl.__nachoLandTimer = null;
+                cardEl.classList.remove('nacho-ro-landed');
+              }, 1850);
+            }
+
             function endDrag(performSwap) {
               clearHoldTimer();
               stopAutoScroll();
@@ -903,6 +945,7 @@ object WebReorderOverlay {
                 dragActive = false;
                 if (performSwap && a >= 0 && b >= 0 && a !== b) {
                   swapCarsAtIndices(a, b);
+                  flashLandedYellow(cardEls[b]);
                 } else if (state.savingCount === 0) {
                   setStatus('Mantén 0.7s y desliza', '');
                 }
