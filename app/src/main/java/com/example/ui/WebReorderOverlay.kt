@@ -3,7 +3,7 @@ package com.example.ui
 /**
  * Adds the password-gated "Reordenar" button inside the Config dropdown directly
  * below "Fijar vista". Opens a clean full-screen 5-column Vista-general grid where
- * holding any car for 0.7s lets the user drag and swap positions with another car.
+ * holding any car for 0.4s lets the user drag and swap positions with another car.
  *
  * Swaps persist directly in Supabase (`ca` table) by exchanging row payloads
  * (`nombre`, `imagen`, `imagen2d`, `categoria`) between the two slot IDs so the
@@ -12,11 +12,11 @@ package com.example.ui
 object WebReorderOverlay {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-reorder-styles-v3';
+          var STYLE_ID = 'nacho-reorder-styles-v4';
           var BTN_ID = 'nacho-reorder-btn';
           var OVERLAY_ID = 'nachoReorderOverlay';
           var GHOST_ID = 'nachoReorderGhost';
-          var HOLD_MS = 700;
+          var HOLD_MS = 400;
 
           var state = window.__nachoReorderState || (window.__nachoReorderState = {
             dirty: false,
@@ -27,7 +27,7 @@ object WebReorderOverlay {
           });
 
           function ensureStyles() {
-            var oldIds = ['nacho-reorder-styles-v1', 'nacho-reorder-styles-v2'];
+            var oldIds = ['nacho-reorder-styles-v1', 'nacho-reorder-styles-v2', 'nacho-reorder-styles-v3'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) oldStyle.parentElement.removeChild(oldStyle);
@@ -219,10 +219,11 @@ object WebReorderOverlay {
               '  animation: nachoRoPulseYellow 0.55s ease-in-out infinite;',
               '}',
               '.nacho-ro-card.nacho-ro-dragging {',
-              '  opacity: 0.42;',
-              '  border: 2.5px dashed #FACC15 !important;',
-              '  background: rgba(250, 204, 21, 0.18) !important;',
-              '  transform: scale(0.94);',
+              '  opacity: 0.48;',
+              '  border: 3px dashed #FACC15 !important;',
+              '  background: rgba(250, 204, 21, 0.24) !important;',
+              '  box-shadow: 0 0 16px rgba(250, 204, 21, 0.72);',
+              '  transform: scale(0.95);',
               '}',
               '@keyframes nachoRoFadeOutYellow {',
               '  0% {',
@@ -719,7 +720,7 @@ object WebReorderOverlay {
               if (cls === 'ok' || cls === 'error') {
                 statusResetTimer = setTimeout(function() {
                   if (statusEl.isConnected && state.savingCount === 0) {
-                    statusEl.textContent = 'Mantén 0.7s y desliza';
+                    statusEl.textContent = 'Mantén 0.4s y desliza';
                     statusEl.className = 'nacho-ro-status';
                   }
                 }, 2000);
@@ -737,7 +738,7 @@ object WebReorderOverlay {
               return;
             }
 
-            setStatus('Mantén 0.7s y desliza', '');
+            setStatus('Mantén 0.4s y desliza', '');
             grid.innerHTML = '';
 
             var cardEls = [];
@@ -807,7 +808,7 @@ object WebReorderOverlay {
               });
             }
 
-            // 0.7s long-press drag-and-swap (touch + mouse) with smooth auto-scroll
+            // 0.4s long-press drag-and-swap (touch + mouse) with smooth auto-scroll
             var holdTimer = null;
             var dragActive = false;
             var srcIdx = -1;
@@ -947,7 +948,7 @@ object WebReorderOverlay {
                   swapCarsAtIndices(a, b);
                   flashLandedYellow(cardEls[b]);
                 } else if (state.savingCount === 0) {
-                  setStatus('Mantén 0.7s y desliza', '');
+                  setStatus('Mantén 0.4s y desliza', '');
                 }
               }
               srcIdx = -1;
@@ -965,7 +966,6 @@ object WebReorderOverlay {
               startY = y;
               lastX = x;
               lastY = y;
-              card.classList.add('nacho-ro-holding');
               holdTimer = setTimeout(beginDrag, HOLD_MS);
             }
 
