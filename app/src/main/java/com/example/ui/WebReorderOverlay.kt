@@ -3,10 +3,11 @@ package com.example.ui
 /**
  * Adds the password-gated "Reordenar" button inside the Config dropdown directly
  * below "Fijar vista". Opens a clean full-screen 5-column Vista-general grid where
- * holding any car for 0.2s lets the user drag and swap positions with another car.
+ * holding any car for 0.2s lets the user drag and insert it at a new position,
+ * shifting neighboring cars aside to make room.
  *
- * Swaps persist directly in Supabase (`ca` table) by exchanging row payloads
- * (`nombre`, `imagen`, `imagen2d`, `categoria`) between the two slot IDs so the
+ * Moves persist directly in Supabase (`ca` table) by rotating row payloads
+ * (`nombre`, `imagen`, `imagen2d`, `categoria`) across the affected slot IDs so the
  * main website's `ORDER BY id ASC` immediately reflects the new order across all devices.
  */
 object WebReorderOverlay {
@@ -762,53 +763,78 @@ object WebReorderOverlay {
               cardEls.push(card);
             }
 
-            function swapCarsAtIndices(idxA, idxB) {
-              if (idxA === idxB || idxA < 0 || idxB < 0 || idxA >= cars.length || idxB >= cars.length) return;
+            async function patchBatch(cfg, jobs, concurrency, onDone) {
+              var idx = 0;
+              var limit = Math.min(concurrency, jobs.length);
+              var workers = [];
+              for (var w = 0; w < limit; w++) {
+                workers.push((async function() {
+                  while (idx < jobs.length) {
+                    var job = jobs[idx++];
+                    await patchCarRow(cfg, job.id, job.newPayload);
+                    onDone(job);
+                  }
+                })());
+              }
+              await Promise.all(workers);
+            }
+
+            function moveCarToIndex(srcIdx, dstIdx) {
+              if (srcIdx === dstIdx || srcIdx < 0 || dstIdx < 0 || srcIdx >= cars.length || dstIdx >= cars.length) return;
               var cfg = getSupabaseConfig();
               if (!cfg) {
                 setStatus('Error: sin conexión', 'error');
                 return;
               }
-              var idA = cars[idxA].id;
-              var idB = cars[idxB].id;
-              var oldPayloadA = toPayload(cars[idxA]);
-              var oldPayloadB = toPayload(cars[idxB]);
+              var lo = Math.min(srcIdx, dstIdx);
+              var hi = Math.max(srcIdx, dstIdx);
+              var slotIds = [];
+              var oldPayloads = [];
+              for (var i = lo; i <= hi; i++) {
+                slotIds.push(cars[i].id);
+                oldPayloads.push(toPayload(cars[i]));
+              }
+              var newPayloads = oldPayloads.slice();
+              var moved = newPayloads.splice(srcIdx - lo, 1)[0];
+              newPayloads.splice(dstIdx - lo, 0, moved);
 
-              // Swap payloads immediately in UI keeping IDs anchored to each slot
-              cars[idxA] = Object.assign({ id: idA }, oldPayloadB);
-              cars[idxB] = Object.assign({ id: idB }, oldPayloadA);
-              applyCardVisual(cardEls[idxA], cars[idxA], idxA);
-              applyCardVisual(cardEls[idxB], cars[idxB], idxB);
+              var jobs = [];
+              for (var j = 0; j < slotIds.length; j++) {
+                var slotIdx = lo + j;
+                cars[slotIdx] = Object.assign({ id: slotIds[j] }, newPayloads[j]);
+                applyCardVisual(cardEls[slotIdx], cars[slotIdx], slotIdx);
+                jobs.push({ id: slotIds[j], oldPayload: oldPayloads[j], newPayload: newPayloads[j] });
+              }
+
               state.dirty = true;
               if (typeof window.__nachoInvalidateCatalogCache === 'function') {
                 window.__nachoInvalidateCatalogCache();
               }
 
               state.savingCount++;
-              setStatus('Guardando cambio...', 'saving');
+              setStatus('Guardando orden (' + jobs.length + ')...', 'saving');
               state.saveChain = state.saveChain.then(async function() {
-                var patchedA = false;
+                var applied = [];
                 try {
-                  await patchCarRow(cfg, idA, oldPayloadB);
-                  patchedA = true;
-                  await patchCarRow(cfg, idB, oldPayloadA);
+                  await patchBatch(cfg, jobs, 8, function(job) { applied.push(job); });
                   state.savingCount = Math.max(0, state.savingCount - 1);
                   if (state.savingCount === 0) setStatus('Guardado ✓', 'ok');
                 } catch (_err) {
-                  if (patchedA) {
-                    try { await patchCarRow(cfg, idA, oldPayloadA); } catch (_r) {}
+                  for (var r = 0; r < applied.length; r++) {
+                    try { await patchCarRow(cfg, applied[r].id, applied[r].oldPayload); } catch (_rb) {}
                   }
-                  cars[idxA] = Object.assign({ id: idA }, oldPayloadA);
-                  cars[idxB] = Object.assign({ id: idB }, oldPayloadB);
-                  applyCardVisual(cardEls[idxA], cars[idxA], idxA);
-                  applyCardVisual(cardEls[idxB], cars[idxB], idxB);
+                  for (var k = 0; k < slotIds.length; k++) {
+                    var rIdx = lo + k;
+                    cars[rIdx] = Object.assign({ id: slotIds[k] }, oldPayloads[k]);
+                    applyCardVisual(cardEls[rIdx], cars[rIdx], rIdx);
+                  }
                   state.savingCount = Math.max(0, state.savingCount - 1);
                   setStatus('Error al guardar cambio', 'error');
                 }
               });
             }
 
-            // 0.2s long-press drag-and-swap (touch + mouse) with smooth auto-scroll
+            // 0.2s long-press drag-insert-and-shift (touch + mouse) with smooth auto-scroll
             var holdTimer = null;
             var dragActive = false;
             var srcIdx = -1;
@@ -945,7 +971,7 @@ object WebReorderOverlay {
                 ghostEl = null;
                 dragActive = false;
                 if (performSwap && a >= 0 && b >= 0 && a !== b) {
-                  swapCarsAtIndices(a, b);
+                  moveCarToIndex(a, b);
                   flashLandedYellow(cardEls[b]);
                 } else if (state.savingCount === 0) {
                   setStatus('Mantén 0.2s y desliza', '');
