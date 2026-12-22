@@ -3,7 +3,7 @@ package com.example.ui
 /**
  * Adds the password-gated "Reordenar" button inside the Config dropdown directly
  * below "Fijar vista". Opens a clean full-screen 5-column Vista-general grid where
- * holding any car for 0.4s lets the user drag and swap positions with another car.
+ * holding any car for 0.2s lets the user drag and swap positions with another car.
  *
  * Swaps persist directly in Supabase (`ca` table) by exchanging row payloads
  * (`nombre`, `imagen`, `imagen2d`, `categoria`) between the two slot IDs so the
@@ -16,7 +16,7 @@ object WebReorderOverlay {
           var BTN_ID = 'nacho-reorder-btn';
           var OVERLAY_ID = 'nachoReorderOverlay';
           var GHOST_ID = 'nachoReorderGhost';
-          var HOLD_MS = 400;
+          var HOLD_MS = 200;
 
           var state = window.__nachoReorderState || (window.__nachoReorderState = {
             dirty: false,
@@ -720,7 +720,7 @@ object WebReorderOverlay {
               if (cls === 'ok' || cls === 'error') {
                 statusResetTimer = setTimeout(function() {
                   if (statusEl.isConnected && state.savingCount === 0) {
-                    statusEl.textContent = 'Mantén 0.4s y desliza';
+                    statusEl.textContent = 'Mantén 0.2s y desliza';
                     statusEl.className = 'nacho-ro-status';
                   }
                 }, 2000);
@@ -738,7 +738,7 @@ object WebReorderOverlay {
               return;
             }
 
-            setStatus('Mantén 0.4s y desliza', '');
+            setStatus('Mantén 0.2s y desliza', '');
             grid.innerHTML = '';
 
             var cardEls = [];
@@ -808,7 +808,7 @@ object WebReorderOverlay {
               });
             }
 
-            // 0.4s long-press drag-and-swap (touch + mouse) with smooth auto-scroll
+            // 0.2s long-press drag-and-swap (touch + mouse) with smooth auto-scroll
             var holdTimer = null;
             var dragActive = false;
             var srcIdx = -1;
@@ -948,7 +948,7 @@ object WebReorderOverlay {
                   swapCarsAtIndices(a, b);
                   flashLandedYellow(cardEls[b]);
                 } else if (state.savingCount === 0) {
-                  setStatus('Mantén 0.4s y desliza', '');
+                  setStatus('Mantén 0.2s y desliza', '');
                 }
               }
               srcIdx = -1;
