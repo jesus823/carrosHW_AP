@@ -12,7 +12,7 @@ package com.example.ui
 object WebReorderOverlay {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-reorder-styles-v1';
+          var STYLE_ID = 'nacho-reorder-styles-v2';
           var BTN_ID = 'nacho-reorder-btn';
           var OVERLAY_ID = 'nachoReorderOverlay';
           var GHOST_ID = 'nachoReorderGhost';
@@ -27,6 +27,8 @@ object WebReorderOverlay {
           });
 
           function ensureStyles() {
+            var oldStyle = document.getElementById('nacho-reorder-styles-v1');
+            if (oldStyle && oldStyle.parentElement) oldStyle.parentElement.removeChild(oldStyle);
             if (document.getElementById(STYLE_ID)) return;
             var style = document.createElement('style');
             style.id = STYLE_ID;
@@ -202,20 +204,29 @@ object WebReorderOverlay {
               '  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);',
               '  font-variant-numeric: tabular-nums;',
               '}',
+              '@keyframes nachoRoPulseYellow {',
+              '  0%, 100% { box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.85), 0 0 14px rgba(250, 204, 21, 0.78); }',
+              '  50% { box-shadow: 0 0 0 4px rgba(253, 224, 71, 1), 0 0 24px rgba(250, 204, 21, 0.95); }',
+              '}',
               '.nacho-ro-card.nacho-ro-holding {',
-              '  border-color: #FACC15;',
-              '  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.55);',
+              '  border: 3px solid #FACC15 !important;',
+              '  background: #FEF9C3 !important;',
+              '  transform: scale(1.06);',
+              '  z-index: 4;',
+              '  animation: nachoRoPulseYellow 0.55s ease-in-out infinite;',
               '}',
               '.nacho-ro-card.nacho-ro-dragging {',
-              '  opacity: 0.28;',
-              '  border: 2px dashed #38BDF8;',
+              '  opacity: 0.42;',
+              '  border: 2.5px dashed #FACC15 !important;',
+              '  background: rgba(250, 204, 21, 0.18) !important;',
               '  transform: scale(0.94);',
               '}',
               '.nacho-ro-card.nacho-ro-drop-target {',
-              '  border: 2.5px solid #22D3EE;',
-              '  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.45), 0 6px 14px rgba(0, 0, 0, 0.45);',
-              '  transform: scale(1.06);',
-              '  z-index: 3;',
+              '  border: 3px solid #00F5D4 !important;',
+              '  background: #ECFEFF !important;',
+              '  box-shadow: 0 0 0 3px rgba(0, 245, 212, 0.65), 0 0 20px rgba(0, 245, 212, 0.75);',
+              '  transform: scale(1.08);',
+              '  z-index: 4;',
               '}',
               '#' + GHOST_ID + ' {',
               '  position: fixed;',
@@ -223,16 +234,16 @@ object WebReorderOverlay {
               '  top: 0;',
               '  z-index: 46000;',
               '  pointer-events: none;',
-              '  background: #FFFFFF;',
+              '  background: #FEFCE8;',
               '  border-radius: 10px;',
-              '  border: 2.5px solid #A855F7;',
-              '  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55), 0 0 18px rgba(168, 85, 247, 0.65);',
+              '  border: 3.5px solid #FACC15;',
+              '  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), 0 0 28px rgba(250, 204, 21, 0.90), 0 16px 32px rgba(0, 0, 0, 0.60);',
               '  padding: 3px;',
               '  box-sizing: border-box;',
               '  display: flex;',
               '  align-items: center;',
               '  justify-content: center;',
-              '  transform: translate3d(-9999px, -9999px, 0) scale(1.12);',
+              '  transform: translate3d(-9999px, -9999px, 0) scale(1.16);',
               '  will-change: transform;',
               '}',
               '#' + GHOST_ID + ' img {',
@@ -472,13 +483,41 @@ object WebReorderOverlay {
             };
           }
 
+          function isOtrosCar(categoriaRaw) {
+            var raw = String(categoriaRaw || '').trim();
+            if (!raw) return false;
+            var cats = [];
+            if (raw.charAt(0) === '{') {
+              try {
+                var meta = JSON.parse(raw);
+                if (Array.isArray(meta.categorias)) {
+                  for (var ci = 0; ci < meta.categorias.length; ci++) cats.push(meta.categorias[ci]);
+                }
+                if (meta.categoria) cats.push(meta.categoria);
+              } catch (_e) {
+                cats.push(raw);
+              }
+            } else {
+              cats.push(raw);
+            }
+            for (var i = 0; i < cats.length; i++) {
+              var norm = String(cats[i] || '').toLowerCase().replace(/-/g, '').trim();
+              if (norm === 'otros') return true;
+            }
+            return false;
+          }
+
+          function isValidReorderCar(row) {
+            return !!(row && (row.imagen || row.imagen2d) && !isOtrosCar(row.categoria));
+          }
+
           async function fetchAllCarsForReorder() {
             try {
               var cached = window.__nachoCatalogCache;
               if (cached && typeof cached.body === 'string' && cached.body.charAt(0) === '[') {
                 var parsed = JSON.parse(cached.body);
                 if (Array.isArray(parsed) && parsed.length > 0) {
-                  return parsed.filter(function(r) { return r && (r.imagen || r.imagen2d); });
+                  return parsed.filter(isValidReorderCar);
                 }
               }
             } catch (_c) {}
@@ -496,7 +535,7 @@ object WebReorderOverlay {
             if (!resp.ok) return [];
             var rows = await resp.json();
             if (!Array.isArray(rows)) return [];
-            return rows.filter(function(r) { return r && (r.imagen || r.imagen2d); });
+            return rows.filter(isValidReorderCar);
           }
 
           async function patchCarRow(cfg, id, payload) {
