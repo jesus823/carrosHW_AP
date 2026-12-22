@@ -854,6 +854,7 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
     }
     webView.evaluateJavascript(WebAppEnhancements.buildJsInjector(), null)
     webView.evaluateJavascript(WebReorderOverlay.buildJsInjector(), null)
+    webView.evaluateJavascript(WebNewCarPlacer.buildJsInjector(), null)
     webView.evaluateJavascript(js, null)
 }
 

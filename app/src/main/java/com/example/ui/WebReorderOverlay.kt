@@ -13,7 +13,7 @@ package com.example.ui
 object WebReorderOverlay {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-reorder-styles-v4';
+          var STYLE_ID = 'nacho-reorder-styles-v5';
           var BTN_ID = 'nacho-reorder-btn';
           var OVERLAY_ID = 'nachoReorderOverlay';
           var GHOST_ID = 'nachoReorderGhost';
@@ -28,7 +28,7 @@ object WebReorderOverlay {
           });
 
           function ensureStyles() {
-            var oldIds = ['nacho-reorder-styles-v1', 'nacho-reorder-styles-v2', 'nacho-reorder-styles-v3'];
+            var oldIds = ['nacho-reorder-styles-v1', 'nacho-reorder-styles-v2', 'nacho-reorder-styles-v3', 'nacho-reorder-styles-v4'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) oldStyle.parentElement.removeChild(oldStyle);
@@ -53,6 +53,7 @@ object WebReorderOverlay {
               '  color: #FFFFFF;',
               '  font-size: 12px;',
               '  font-weight: 700;',
+              '  text-transform: none !important;',
               '  letter-spacing: 0.2px;',
               '  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.34);',
               '  cursor: pointer;',
