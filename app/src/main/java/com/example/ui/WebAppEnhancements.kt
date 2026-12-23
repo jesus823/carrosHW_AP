@@ -511,6 +511,87 @@ object WebAppEnhancements {
             }
           }
 
+          function findCardForScrollTarget(target) {
+            if (!target) return null;
+            if (target.id !== null && target.id !== undefined && String(target.id) !== '') {
+              var byId = document.querySelector('#ca-container:not(.vista-general) .ca-card[data-id="' + String(target.id) + '"]')
+                || document.querySelector('.ca-card[data-id="' + String(target.id) + '"]');
+              if (byId) return byId;
+            }
+            var rawImg = String(target.imagen || '').trim();
+            if (rawImg) {
+              var filePart = rawImg.split('/').pop().split('?')[0];
+              var cards = document.querySelectorAll('#ca-container:not(.vista-general) .ca-card[data-id]');
+              for (var i = cards.length - 1; i >= 0; i--) {
+                var imgs = cards[i].querySelectorAll('img');
+                for (var j = 0; j < imgs.length; j++) {
+                  var src = String(imgs[j].getAttribute('src') || imgs[j].src || '');
+                  if (src === rawImg || (filePart && filePart.length > 6 && src.indexOf(filePart) !== -1)) {
+                    return cards[i];
+                  }
+                }
+              }
+            }
+            return null;
+          }
+
+          function scrollToCarCard(target) {
+            if (!target) return;
+            window.__nachoBlockAutoTopUntil = Date.now() + 2800;
+            var userTouched = false;
+            var onTouch = function() { userTouched = true; };
+            document.addEventListener('touchstart', onTouch, { once: true, passive: true });
+            var attempts = 0;
+            function tryScroll() {
+              var card = findCardForScrollTarget(target);
+              if (card) {
+                unlockNewCarTextareas();
+                var ta = card.querySelector('.nombre-textarea');
+                try {
+                  card.scrollIntoView({ behavior: 'auto', block: 'center' });
+                } catch (_e) {}
+                setTimeout(function() {
+                  if (userTouched || !card.isConnected) return;
+                  try { card.scrollIntoView({ behavior: 'auto', block: 'center' }); } catch (_e2) {}
+                  if (ta && !ta.hasAttribute('readonly')) {
+                    try { ta.focus({ preventScroll: true }); } catch (_f1) {
+                      try { ta.focus(); } catch (_f2) {}
+                    }
+                  }
+                }, 260);
+                setTimeout(function() {
+                  document.removeEventListener('touchstart', onTouch);
+                  if (userTouched || !card.isConnected) return;
+                  try { card.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_e3) {}
+                }, 650);
+                return;
+              }
+              attempts++;
+              if (attempts < 45) {
+                setTimeout(tryScroll, 120);
+              } else {
+                document.removeEventListener('touchstart', onTouch);
+              }
+            }
+            tryScroll();
+          }
+
+          window.__nachoScrollToCar = scrollToCarCard;
+
+          function consumePendingScrollToCar() {
+            if (window.__nachoScrollTargetConsumed) return;
+            window.__nachoScrollTargetConsumed = true;
+            try {
+              var raw = window.sessionStorage ? window.sessionStorage.getItem('nacho_scroll_to_car_v1') : null;
+              if (!raw) return;
+              window.sessionStorage.removeItem('nacho_scroll_to_car_v1');
+              var target = JSON.parse(raw);
+              if (target && (Date.now() - (target.at || 0) < 20000)) {
+                scrollToCarCard(target);
+              }
+            } catch (_e) {}
+          }
+
           function installNewCarAutoEdit() {
             if (typeof window.mostrarGuardar === 'function' && !window.__nachoMostrarGuardarPatched) {
               window.__nachoMostrarGuardarPatched = true;
@@ -2369,6 +2450,7 @@ object WebAppEnhancements {
             }
             unlockNewCarTextareas();
             syncSearchRedHighlights();
+            consumePendingScrollToCar();
           };
 
           window.__nachoSyncEnhancements();

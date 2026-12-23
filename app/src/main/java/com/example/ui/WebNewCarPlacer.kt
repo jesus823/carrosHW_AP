@@ -960,7 +960,17 @@ object WebNewCarPlacer {
             btnDefault.textContent = 'Default';
             btnDefault.onclick = function() {
               closePrompt();
+              var targetInfo = {
+                id: carInfo && carInfo.id !== undefined ? carInfo.id : null,
+                imagen: carInfo && carInfo.imagen ? String(carInfo.imagen) : '',
+                at: Date.now()
+              };
               if (carInfo && carInfo.__fromFastUpload) {
+                try {
+                  if (window.sessionStorage) {
+                    window.sessionStorage.setItem('nacho_scroll_to_car_v1', JSON.stringify(targetInfo));
+                  }
+                } catch (_scErr) {}
                 var cached = readRawCachedRows();
                 if (cached && cached.length) saveFreshCatalogForReload(cached);
                 try {
@@ -968,6 +978,8 @@ object WebNewCarPlacer {
                 } catch (_e) {
                   window.location.reload();
                 }
+              } else if (typeof window.__nachoScrollToCar === 'function') {
+                window.__nachoScrollToCar(targetInfo);
               }
             };
 
