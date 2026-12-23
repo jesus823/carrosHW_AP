@@ -549,16 +549,42 @@ private fun injectHamburgerUpdateButton(webView: WebView?, buttonLabel: String) 
             }
 
             /* 4. Show "Subir imagen" ONLY on the main page (Página principal + General) */
-            var isPrincipalMode = !isVistaGeneral &&
-                                  !isVistaGenActiveBtn &&
-                                  !isSelectionMode &&
-                                  !isZonaAgregarHidden &&
-                                  !isCategoryMode &&
-                                  !isAtrasVisible &&
-                                  isGeneralText &&
-                                  !isModalOpen &&
-                                  !isCatMenuOpen &&
-                                  (isPrincipalActiveBtn || (!isCategoryClass && !isVistaGenActiveBtn));
+            var isPrincipalStable = !isVistaGeneral &&
+                                    !isVistaGenActiveBtn &&
+                                    !isSelectionMode &&
+                                    !isZonaAgregarHidden &&
+                                    !isCategoryMode &&
+                                    !isAtrasVisible &&
+                                    isGeneralText &&
+                                    (isPrincipalActiveBtn || (!isCategoryClass && !isVistaGenActiveBtn));
+            var isPrincipalMode = isPrincipalStable && !isModalOpen && !isCatMenuOpen;
+
+            if (document.body && document.body.classList) {
+              var wasPrincipalView = document.body.classList.contains('nacho-principal-view');
+              var barraVistasEl = document.querySelector('.barra-vistas');
+              var contadorGen = document.getElementById('contadorCAGeneral');
+              var contadorMain = document.getElementById('contadorCA');
+              if (isPrincipalStable && barraVistasEl && !contadorGen) {
+                contadorGen = document.createElement('div');
+                contadorGen.id = 'contadorCAGeneral';
+                contadorGen.className = 'badge bg-dark';
+                if (contadorMain) contadorGen.innerHTML = contadorMain.innerHTML;
+                barraVistasEl.appendChild(contadorGen);
+              } else if (isPrincipalStable && contadorGen && contadorMain && (!contadorGen.textContent || contadorGen.textContent.trim() === '0')) {
+                contadorGen.innerHTML = contadorMain.innerHTML;
+              }
+              if (isPrincipalStable && !wasPrincipalView) {
+                document.body.classList.add('nacho-principal-view');
+                if (typeof window.ajustarAlturaBarraVistas === 'function') {
+                  try { window.ajustarAlturaBarraVistas(); } catch (_bhErr) {}
+                }
+              } else if (!isPrincipalStable && wasPrincipalView) {
+                document.body.classList.remove('nacho-principal-view');
+                if (typeof window.ajustarAlturaBarraVistas === 'function') {
+                  try { window.ajustarAlturaBarraVistas(); } catch (_bhErr2) {}
+                }
+              }
+            }
 
             var topUploadBtns = zonaAgregar ? zonaAgregar.querySelectorAll('.btn-success') : [];
             for (var i = 0; i < topUploadBtns.length; i++) {

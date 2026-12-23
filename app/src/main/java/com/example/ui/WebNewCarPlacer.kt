@@ -433,8 +433,48 @@ object WebNewCarPlacer {
             } catch (_e) {}
           }
 
+          async function fetchWithTimeout(url, opts, timeoutMs) {
+            var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+            var timer = null;
+            if (ctrl) {
+              timer = setTimeout(function() { try { ctrl.abort(); } catch (_a) {} }, timeoutMs || 12000);
+              opts = Object.assign({}, opts, { signal: ctrl.signal });
+            }
+            try {
+              return await fetch(url, opts);
+            } finally {
+              if (timer) clearTimeout(timer);
+            }
+          }
+
+          async function upsertBatch(cfg, jobs) {
+            var rows = [];
+            for (var i = 0; i < jobs.length; i++) {
+              rows.push(Object.assign({ id: jobs[i].id }, jobs[i].newPayload));
+            }
+            var resp = await fetchWithTimeout(
+              cfg.url + '/rest/v1/ca',
+              {
+                method: 'POST',
+                headers: {
+                  'apikey': cfg.key,
+                  'Authorization': 'Bearer ' + cfg.key,
+                  'Content-Type': 'application/json',
+                  'Prefer': 'resolution=merge-duplicates,return=minimal'
+                },
+                body: JSON.stringify(rows)
+              },
+              15000
+            );
+            if (!resp.ok) {
+              var err = new Error('HTTP ' + resp.status);
+              err.status = resp.status;
+              throw err;
+            }
+          }
+
           async function patchCarRow(cfg, id, payload) {
-            var resp = await fetch(
+            var resp = await fetchWithTimeout(
               cfg.url + '/rest/v1/ca?id=eq.' + encodeURIComponent(id),
               {
                 method: 'PATCH',
@@ -445,7 +485,8 @@ object WebNewCarPlacer {
                   'Prefer': 'return=minimal'
                 },
                 body: JSON.stringify(payload)
-              }
+              },
+              12000
             );
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
           }
@@ -735,10 +776,24 @@ object WebNewCarPlacer {
                 return;
               }
 
-              setStatus('Guardando ubicación (' + jobs.length + ')...', 'saving');
+              setStatus('Guardando ubicación...', 'saving');
               var applied = [];
               try {
-                await patchBatch(cfg, jobs, 8, function(job) { applied.push(job); });
+                var savedViaBulk = false;
+                if (!window.__nachoBulkUpsertDisabled && jobs.length > 2) {
+                  try {
+                    await upsertBatch(cfg, jobs);
+                    savedViaBulk = true;
+                  } catch (bulkErr) {
+                    if (bulkErr && bulkErr.status && bulkErr.status >= 400 && bulkErr.status < 500) {
+                      window.__nachoBulkUpsertDisabled = true;
+                    }
+                  }
+                }
+                if (!savedViaBulk) {
+                  setStatus('Guardando ubicación (' + jobs.length + ')...', 'saving');
+                  await patchBatch(cfg, jobs, 16, function(job) { applied.push(job); });
+                }
                 if (String(newCarRow.id) !== String(finalIdForNewCar)) {
                   transferUnsavedCarId(newCarRow.id, finalIdForNewCar);
                 }
@@ -753,7 +808,7 @@ object WebNewCarPlacer {
                   } catch (_e) {
                     window.location.reload();
                   }
-                }, 260);
+                }, 140);
               } catch (_err) {
                 for (var r = 0; r < applied.length; r++) {
                   try { await patchCarRow(cfg, applied[r].id, applied[r].oldPayload); } catch (_rb) {}

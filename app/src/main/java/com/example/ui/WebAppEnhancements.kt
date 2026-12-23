@@ -369,25 +369,82 @@ object WebAppEnhancements {
             }
           }
 
+          function isUnnamedCardTextarea(ta) {
+            if (!ta) return false;
+            var savedOld = String(ta.getAttribute('data-old') || '').trim();
+            return (!savedOld || savedOld.toLowerCase() === 'sin nombre');
+          }
+
+          function hideNonNameButtonsOnCard(card) {
+            if (!card) return;
+            var sels = '.fila-imagen-principal, .btn-modificar, .fila-imagen-3d, .btn-imagen2d, .btn-borrar-tarjeta, .btn-eliminar-logo, .btn-papelera-imagen, .btn-logo, .btn-eliminar';
+            var els = card.querySelectorAll(sels);
+            for (var i = 0; i < els.length; i++) {
+              els[i].style.setProperty('display', 'none', 'important');
+            }
+          }
+
+          function clearForcedButtonHideOnCard(card) {
+            if (!card) return;
+            var sels = '.fila-imagen-principal, .btn-modificar, .fila-imagen-3d, .btn-imagen2d, .btn-borrar-tarjeta, .btn-eliminar-logo, .btn-papelera-imagen, .btn-logo, .btn-eliminar';
+            var els = card.querySelectorAll(sels);
+            for (var i = 0; i < els.length; i++) {
+              els[i].style.removeProperty('display');
+            }
+          }
+
           function unlockNewCarTextareas() {
-            var ids = Object.keys(window.__nachoNewCarIds || {});
-            if (!ids.length) return;
+            var globalEdit = isGlobalEditModeActive();
+            if (document.body && document.body.classList) {
+              var hasGlobalClass = document.body.classList.contains('nacho-global-edit');
+              if (globalEdit && !hasGlobalClass) {
+                document.body.classList.add('nacho-global-edit');
+              } else if (!globalEdit && hasGlobalClass) {
+                document.body.classList.remove('nacho-global-edit');
+              }
+            }
+
             var changed = false;
-            for (var i = 0; i < ids.length; i++) {
-              var id = ids[i];
-              var ta = document.querySelector('.ca-card[data-id="' + id + '"] .nombre-textarea');
+            var cards = document.querySelectorAll('#ca-container:not(.vista-general) .ca-card[data-id]');
+            for (var i = 0; i < cards.length; i++) {
+              var card = cards[i];
+              if (card.classList.contains('ca-card-seleccion')) continue;
+              var id = card.getAttribute('data-id');
+              var ta = card.querySelector('.nombre-textarea');
               if (!ta) continue;
-              var savedOld = (ta.getAttribute('data-old') || '').trim();
-              if (savedOld && savedOld.toLowerCase() !== 'sin nombre') {
-                delete window.__nachoNewCarIds[id];
-                changed = true;
+              var savedOld = String(ta.getAttribute('data-old') || '').trim();
+              var hasSavedName = !!(savedOld && savedOld.toLowerCase() !== 'sin nombre');
+              var trackedNew = !!(id && window.__nachoNewCarIds && window.__nachoNewCarIds[id]);
+
+              if (hasSavedName) {
+                if (trackedNew) {
+                  delete window.__nachoNewCarIds[id];
+                  changed = true;
+                }
+                if (card.getAttribute('data-nacho-unnamed-edit') === 'true') {
+                  card.removeAttribute('data-nacho-unnamed-edit');
+                  clearForcedButtonHideOnCard(card);
+                }
+                if (ta.classList.contains('nacho-new-car-editable')) {
+                  ta.classList.remove('nacho-new-car-editable');
+                }
                 continue;
+              }
+
+              // Card has NO name ("Sin nombre" or empty) -> ALWAYS allow name-only editing without password
+              if (card.getAttribute('data-nacho-unnamed-edit') !== 'true') {
+                card.setAttribute('data-nacho-unnamed-edit', 'true');
               }
               if (ta.hasAttribute('readonly')) ta.removeAttribute('readonly');
               if (ta.style.pointerEvents !== 'auto') ta.style.pointerEvents = 'auto';
               if (ta.classList.contains('bloqueado')) ta.classList.remove('bloqueado');
               if (!ta.classList.contains('nacho-new-car-editable')) {
                 ta.classList.add('nacho-new-car-editable');
+              }
+              if (!globalEdit) {
+                hideNonNameButtonsOnCard(card);
+              } else {
+                clearForcedButtonHideOnCard(card);
               }
             }
             if (changed) persistUnsavedIds(window.__nachoNewCarIds);
@@ -427,6 +484,22 @@ object WebAppEnhancements {
           }
 
           function installNewCarAutoEdit() {
+            if (typeof window.mostrarGuardar === 'function' && !window.__nachoMostrarGuardarPatched) {
+              window.__nachoMostrarGuardarPatched = true;
+              var origMostrarGuardar = window.mostrarGuardar;
+              window.mostrarGuardar = function(textarea) {
+                var res = origMostrarGuardar.apply(this, arguments);
+                try {
+                  var card = textarea && typeof textarea.closest === 'function' ? textarea.closest('.ca-card') : null;
+                  if (card && !isGlobalEditModeActive() && (card.getAttribute('data-nacho-unnamed-edit') === 'true' || isUnnamedCardTextarea(textarea))) {
+                    card.setAttribute('data-nacho-unnamed-edit', 'true');
+                    hideNonNameButtonsOnCard(card);
+                  }
+                } catch (_mgErr) {}
+                return res;
+              };
+            }
+
             if (typeof window.agregarCAAutomatico === 'function' && !window.__nachoUploadAutoEditPatched) {
               window.__nachoUploadAutoEditPatched = true;
               var origAgregar = window.agregarCAAutomatico;
@@ -486,10 +559,11 @@ object WebAppEnhancements {
                 var card = btnGuardar.closest('.ca-card[data-id]');
                 if (!card) return;
                 var id = card.getAttribute('data-id');
-                if (!id || !window.__nachoNewCarIds[id]) return;
-
                 var ta = card.querySelector('.nombre-textarea');
-                if (!ta) return;
+                if (!id || !ta) return;
+                var isUnnamed = card.getAttribute('data-nacho-unnamed-edit') === 'true' || isUnnamedCardTextarea(ta);
+                if (!window.__nachoNewCarIds[id] && !isUnnamed) return;
+
                 var nuevoNombre = (ta.value || '').trim().replace(/\u00A0/g, ' ');
                 if (!nuevoNombre) {
                   ta.focus();
@@ -522,6 +596,8 @@ object WebAppEnhancements {
                   if (!resp.ok) throw new Error('HTTP ' + resp.status);
                   delete window.__nachoNewCarIds[id];
                   persistUnsavedIds(window.__nachoNewCarIds);
+                  card.removeAttribute('data-nacho-unnamed-edit');
+                  clearForcedButtonHideOnCard(card);
                   ta.dataset.old = nuevoNombre;
                   ta.setAttribute('data-old', nuevoNombre);
                   ta.value = nuevoNombre;
@@ -531,6 +607,9 @@ object WebAppEnhancements {
                     ta.setAttribute('readonly', 'true');
                     ta.style.pointerEvents = 'none';
                     ta.classList.add('bloqueado');
+                  }
+                  if (typeof window.__nachoInvalidateCatalogCache === 'function') {
+                    window.__nachoInvalidateCatalogCache();
                   }
                   btnGuardar.classList.add('d-none');
                   showSavedModal('modalNombreExito', 'Nombre Guardado Exitosamente');
@@ -1675,6 +1754,208 @@ object WebAppEnhancements {
             }
           }
 
+          function escapeHtmlForSearch(s) {
+            return String(s || '')
+              .replace(/&/g, '&amp;')
+              .replace(/</g, '&lt;')
+              .replace(/>/g, '&gt;')
+              .replace(/"/g, '&quot;');
+          }
+
+          function buildSearchHighlightHtml(text, term) {
+            var s = String(text || '');
+            var t = String(term || '');
+            if (!t) return escapeHtmlForSearch(s);
+            var lowerS = s.toLowerCase();
+            var lowerT = t.toLowerCase();
+            var out = '';
+            var pos = 0;
+            var idx;
+            while ((idx = lowerS.indexOf(lowerT, pos)) !== -1) {
+              out += escapeHtmlForSearch(s.slice(pos, idx));
+              out += '<span class="nacho-hl-red">' + escapeHtmlForSearch(s.slice(idx, idx + t.length)) + '</span>';
+              pos = idx + t.length;
+            }
+            out += escapeHtmlForSearch(s.slice(pos));
+            return out;
+          }
+
+          function updateSearchClearVisibility() {
+            var wrap = document.getElementById('nachoSearchInputWrap');
+            var input = document.getElementById('inputBuscar');
+            if (!wrap || !input) return;
+            var isFocused = (document.activeElement === input);
+            var hasText = String(input.value || '').length > 0;
+            if (isFocused || hasText) {
+              wrap.classList.add('nacho-show-clear');
+            } else {
+              wrap.classList.remove('nacho-show-clear');
+            }
+          }
+
+          function getActiveLensTerm() {
+            if (window.__nachoLastLensSearch) return window.__nachoLastLensSearch;
+            var p = document.getElementById('textoLensPersistente');
+            if (p && p.textContent) {
+              var m = p.textContent.match(/Texto confirmado:\s*(.+)$/i);
+              if (m && m[1]) return m[1].trim();
+            }
+            return '';
+          }
+
+          function syncSearchRedHighlights() {
+            var globalEdit = isGlobalEditModeActive();
+            var input = document.getElementById('inputBuscar');
+            var inputVal = input ? String(input.value || '').trim() : '';
+            var tas = document.querySelectorAll('#ca-container:not(.vista-general) .nombre-textarea');
+            var anyMatch = false;
+
+            for (var i = 0; i < tas.length; i++) {
+              var ta = tas[i];
+              var st = ta.getAttribute('style') || '';
+              var isLens = ta.classList.contains('busqueda-lens');
+              var isYellow = /#fff5f5|rgb\(\s*255\s*,\s*245\s*,\s*245\s*\)/i.test(st);
+              var isMatch = isLens || isYellow;
+              var card = ta.closest ? ta.closest('.ca-card') : null;
+              var isUnnamed = !!(card && card.getAttribute('data-nacho-unnamed-edit') === 'true');
+              var existingHl = (ta.nextElementSibling && ta.nextElementSibling.classList && ta.nextElementSibling.classList.contains('nacho-search-hl-name'))
+                ? ta.nextElementSibling
+                : null;
+
+              if (isMatch) anyMatch = true;
+
+              if (!isMatch || globalEdit || document.activeElement === ta || isUnnamed) {
+                if (ta.classList.contains('nacho-hl-hidden')) ta.classList.remove('nacho-hl-hidden');
+                if (existingHl && existingHl.parentElement) existingHl.parentElement.removeChild(existingHl);
+                continue;
+              }
+
+              var term = isLens ? getActiveLensTerm() : (window.__nachoLastManualSearch || inputVal);
+              if (!term) {
+                if (ta.classList.contains('nacho-hl-hidden')) ta.classList.remove('nacho-hl-hidden');
+                if (existingHl && existingHl.parentElement) existingHl.parentElement.removeChild(existingHl);
+                continue;
+              }
+
+              var text = String(ta.value || '');
+              var key = (isLens ? 'L:' : 'M:') + term + '|' + text;
+              if (existingHl && existingHl.getAttribute('data-nacho-hl-key') === key) {
+                if (!ta.classList.contains('nacho-hl-hidden')) ta.classList.add('nacho-hl-hidden');
+                continue;
+              }
+
+              var hl = existingHl;
+              if (!hl) {
+                hl = document.createElement('div');
+                hl.className = 'nacho-search-hl-name' + (isLens ? ' busqueda-lens' : '');
+                if (ta.parentNode) {
+                  ta.parentNode.insertBefore(hl, ta.nextSibling);
+                }
+              } else {
+                hl.className = 'nacho-search-hl-name' + (isLens ? ' busqueda-lens' : '');
+              }
+              hl.setAttribute('data-nacho-hl-key', key);
+              hl.innerHTML = buildSearchHighlightHtml(text, term);
+              if (!ta.classList.contains('nacho-hl-hidden')) ta.classList.add('nacho-hl-hidden');
+            }
+
+            if (!anyMatch) {
+              var resEl = document.getElementById('resultadoBusqueda');
+              var resTxt = resEl ? String(resEl.textContent || '').trim().toLowerCase() : '';
+              var resHidden = !resEl || window.getComputedStyle(resEl).display === 'none';
+              if (resHidden || resTxt === 'general') {
+                window.__nachoLastManualSearch = '';
+                window.__nachoLastLensSearch = '';
+              }
+            } else if (!window.__nachoUserTypedSearch && document.querySelector('#ca-container .nombre-textarea.busqueda-lens')) {
+              var curInput = input ? String(input.value || '').trim() : '';
+              if (curInput) {
+                if (!window.__nachoLastLensSearch) window.__nachoLastLensSearch = curInput;
+                input.value = '';
+                updateSearchClearVisibility();
+              }
+            }
+          }
+
+          function installSearchClearAndLensFixes() {
+            var input = document.getElementById('inputBuscar');
+            if (input && !document.getElementById('nachoSearchInputWrap') && input.parentElement) {
+              var wrap = document.createElement('div');
+              wrap.id = 'nachoSearchInputWrap';
+              input.parentElement.insertBefore(wrap, input);
+              wrap.appendChild(input);
+
+              var clearBtn = document.createElement('button');
+              clearBtn.id = 'nacho-search-clear-btn';
+              clearBtn.type = 'button';
+              clearBtn.setAttribute('aria-label', 'Borrar búsqueda');
+              clearBtn.textContent = '\u00d7';
+              clearBtn.addEventListener('mousedown', function(e) {
+                e.preventDefault();
+              });
+              clearBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                input.value = '';
+                window.__nachoUserTypedSearch = false;
+                try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (_ev) {}
+                try { input.focus(); } catch (_f) {}
+                updateSearchClearVisibility();
+              });
+              wrap.appendChild(clearBtn);
+            }
+
+            if (input && !window.__nachoSearchClearBound) {
+              window.__nachoSearchClearBound = true;
+              input.addEventListener('focus', updateSearchClearVisibility);
+              input.addEventListener('blur', function() {
+                setTimeout(updateSearchClearVisibility, 120);
+              });
+              input.addEventListener('input', function(e) {
+                if (e && e.isTrusted) {
+                  window.__nachoUserTypedSearch = true;
+                }
+                updateSearchClearVisibility();
+              });
+            }
+
+            var btnLens = document.getElementById('btnLensCamara');
+            if (btnLens && !btnLens.getAttribute('data-nacho-lens-bound')) {
+              btnLens.setAttribute('data-nacho-lens-bound', 'true');
+              btnLens.addEventListener('click', function() {
+                window.__nachoUserTypedSearch = false;
+                window.__nachoLensOpenedAt = Date.now();
+                window.__nachoLastLensSearch = '';
+              }, true);
+            }
+
+            var panelLens = document.getElementById('panelLens');
+            if (panelLens && !window.__nachoLensPanelObserver && typeof MutationObserver === 'function') {
+              var wasOpen = !panelLens.classList.contains('d-none');
+              window.__nachoLensPanelObserver = new MutationObserver(function() {
+                var isOpenNow = !panelLens.classList.contains('d-none');
+                if (wasOpen && !isOpenNow) {
+                  var inp = document.getElementById('inputBuscar');
+                  if (inp && !window.__nachoUserTypedSearch) {
+                    var leftover = String(inp.value || '').trim();
+                    if (leftover && !window.__nachoLastLensSearch) {
+                      window.__nachoLastLensSearch = leftover;
+                    }
+                    if (leftover) {
+                      inp.value = '';
+                      updateSearchClearVisibility();
+                    }
+                  }
+                  setTimeout(syncSearchRedHighlights, 60);
+                }
+                wasOpen = isOpenNow;
+              });
+              window.__nachoLensPanelObserver.observe(panelLens, { attributes: true, attributeFilter: ['class'] });
+            }
+
+            updateSearchClearVisibility();
+          }
+
           function installEmptySearchGuard() {
             function isSelectionModeActive() {
               return !!document.querySelector('.ca-card-seleccion, #btnGuardarSeleccionn, #btnCancelarSeleccion');
@@ -1693,7 +1974,40 @@ object WebAppEnhancements {
                 if (shouldBlockEmptySearch()) {
                   return;
                 }
-                return origBuscarCA.apply(this, arguments);
+                var input = document.getElementById('inputBuscar');
+                var valBefore = input ? String(input.value || '').trim() : '';
+                var panelLens = document.getElementById('panelLens');
+                var lensOpen = !!(panelLens && !panelLens.classList.contains('d-none'));
+                var fromLens = lensOpen || (!window.__nachoUserTypedSearch && !!valBefore && (Date.now() - (window.__nachoLensOpenedAt || 0) < 120000));
+
+                if (fromLens && valBefore) {
+                  window.__nachoLastLensSearch = valBefore;
+                  window.__nachoLastSearchKind = 'lens';
+                } else if (valBefore) {
+                  window.__nachoLastManualSearch = valBefore;
+                  window.__nachoLastSearchKind = 'manual';
+                }
+
+                var result = origBuscarCA.apply(this, arguments);
+                var afterSearch = function() {
+                  var hasLensCards = !!document.querySelector('#ca-container .nombre-textarea.busqueda-lens');
+                  if (fromLens || hasLensCards) {
+                    if (valBefore && !window.__nachoLastLensSearch) {
+                      window.__nachoLastLensSearch = valBefore;
+                    }
+                    if (input && !window.__nachoUserTypedSearch) {
+                      input.value = '';
+                      updateSearchClearVisibility();
+                    }
+                  }
+                  unlockNewCarTextareas();
+                  syncSearchRedHighlights();
+                };
+                if (result && typeof result.then === 'function') {
+                  return result.then(function(v) { afterSearch(); return v; }, function(err) { afterSearch(); throw err; });
+                }
+                afterSearch();
+                return result;
               };
             }
 
@@ -1726,6 +2040,7 @@ object WebAppEnhancements {
 
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
+            installSearchClearAndLensFixes();
             if (!window.__nachoEnhancementsFullyInstalled) {
               installInstantCatalogCache();
               installNewCarAutoEdit();
@@ -1735,6 +2050,7 @@ object WebAppEnhancements {
               installEmptySearchGuard();
               if (
                 window.__nachoCatalogCacheInstalled &&
+                window.__nachoMostrarGuardarPatched &&
                 window.__nachoUploadAutoEditPatched &&
                 window.__nachoNewCarSaveHooked &&
                 window.__nachoLogoFnPatched &&
@@ -1748,6 +2064,7 @@ object WebAppEnhancements {
               }
             }
             unlockNewCarTextareas();
+            syncSearchRedHighlights();
           };
 
           window.__nachoSyncEnhancements();
