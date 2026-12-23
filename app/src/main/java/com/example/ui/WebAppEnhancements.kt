@@ -578,6 +578,155 @@ object WebAppEnhancements {
 
           window.__nachoScrollToCar = scrollToCarCard;
 
+          function bumpVisibleCarCount(newTotal) {
+            try {
+              var cg = document.getElementById('contadorCAGeneral');
+              if (cg) cg.innerHTML = ' Total:&nbsp;&nbsp;' + newTotal;
+              var cc = document.getElementById('contadorCA');
+              if (cc && cc.textContent) {
+                cc.textContent = cc.textContent.replace(/\d+/, String(newTotal));
+              }
+            } catch (_bcErr) {}
+          }
+
+          function appendNewCarCardToDom(car) {
+            try {
+              if (!car || car.id === undefined || !car.imagen) return false;
+              var container = document.getElementById('ca-container');
+              if (!container || container.classList.contains('vista-general')) return false;
+              if (document.body && document.body.classList && document.body.classList.contains('nacho-hide-search-in-cat')) return false;
+              if (container.querySelector('.ca-card-seleccion')) return false;
+              var resEl = document.getElementById('resultadoBusqueda');
+              var resTxt = resEl ? String(resEl.textContent || '').trim().toLowerCase() : '';
+              if (resTxt && resTxt !== 'general') return false;
+
+              var existing = container.querySelector('.ca-card[data-id="' + String(car.id) + '"]');
+              if (existing) {
+                scrollToCarCard({ id: car.id, imagen: car.imagen, at: Date.now() });
+                return true;
+              }
+
+              var existingCards = container.querySelectorAll('.ca-card[data-id]');
+              if (!existingCards.length) return false;
+              var nextNum = existingCards.length + 1;
+
+              var card = document.createElement('div');
+              card.className = 'ca-card';
+              card.dataset.id = car.id;
+              card.setAttribute('data-id', String(car.id));
+              card.setAttribute('data-nacho-unnamed-edit', 'true');
+
+              var img = document.createElement('img');
+              img.className = 'ca-imagen-principal';
+              img.src = car.imagen;
+              img.alt = '';
+              img.onclick = function() {
+                if (typeof window.mostrarSoloCA === 'function') window.mostrarSoloCA(car.id);
+              };
+              card.appendChild(img);
+
+              var numDiv = document.createElement('div');
+              numDiv.className = 'ca-numero';
+              numDiv.textContent = String(nextNum);
+              card.appendChild(numDiv);
+
+              var filaNombre = document.createElement('div');
+              filaNombre.className = 'nombre-logo-fila';
+
+              var ta = document.createElement('textarea');
+              ta.className = 'form-control form-control-sm nombre-textarea nombre-placeholder nacho-new-car-editable';
+              ta.dataset.id = car.id;
+              ta.setAttribute('data-id', String(car.id));
+              ta.dataset.old = '';
+              ta.setAttribute('data-old', '');
+              ta.placeholder = 'Escribir nombre.';
+              ta.rows = 1;
+              ta.value = '';
+              ta.style.pointerEvents = 'auto';
+              ta.oninput = function() {
+                if (typeof window.mostrarGuardar === 'function') window.mostrarGuardar(ta);
+              };
+              filaNombre.appendChild(ta);
+
+              var filaLogo = document.createElement('div');
+              filaLogo.className = 'logo-categoria-fila';
+              var logoPh = document.createElement('button');
+              logoPh.type = 'button';
+              logoPh.className = 'ca-logo-placeholder';
+              logoPh.title = 'Agregar logo';
+              logoPh.textContent = '+';
+              logoPh.onclick = function() {
+                if (typeof window.iniciarCambioLogo === 'function') window.iniciarCambioLogo(car.id);
+              };
+              filaLogo.appendChild(logoPh);
+              filaNombre.appendChild(filaLogo);
+              card.appendChild(filaNombre);
+
+              var btnGuardar = document.createElement('button');
+              btnGuardar.className = 'btn btn-sm btn-guardar d-none mt-1';
+              btnGuardar.innerHTML = '<i class="bi bi-save-fill"></i> Guardar Nombre';
+              btnGuardar.onclick = function() {
+                if (typeof window.guardarNombre === 'function') window.guardarNombre(btnGuardar);
+              };
+              card.appendChild(btnGuardar);
+
+              var filaPrincipal = document.createElement('div');
+              filaPrincipal.className = 'fila-accion-imagen fila-imagen-principal';
+              var btnMod = document.createElement('button');
+              btnMod.className = 'btn btn-sm btn-modificar';
+              btnMod.textContent = 'Cambiar Img Principal';
+              btnMod.onclick = function() {
+                if (typeof window.iniciarCambioImagen === 'function') window.iniciarCambioImagen(car.id, car.imagen);
+              };
+              filaPrincipal.appendChild(btnMod);
+              var btnPap = document.createElement('button');
+              btnPap.type = 'button';
+              btnPap.className = 'btn-papelera-imagen';
+              btnPap.title = 'Eliminar Imagen Principal';
+              btnPap.innerHTML = '<img src="https://i.ibb.co/0Pxj2Dh/papelera.webp" alt="Eliminar" class="icono-papelera-boton">';
+              btnPap.onclick = function() {
+                if (typeof window.eliminarImagenPrincipal === 'function') window.eliminarImagenPrincipal(car.id, car.imagen);
+              };
+              filaPrincipal.appendChild(btnPap);
+              card.appendChild(filaPrincipal);
+
+              var fila3d = document.createElement('div');
+              fila3d.className = 'fila-accion-imagen fila-imagen-3d';
+              var btn2d = document.createElement('button');
+              btn2d.className = 'btn btn-sm btn-imagen2d btn-falta-imagen';
+              btn2d.textContent = 'Sin Imagen 3D ¿Añadir?';
+              btn2d.onclick = function() {
+                if (typeof window.iniciarCambioImagen2D === 'function') window.iniciarCambioImagen2D(car.id, null);
+              };
+              fila3d.appendChild(btn2d);
+              card.appendChild(fila3d);
+
+              var btnBorrar = document.createElement('button');
+              btnBorrar.className = 'btn btn-sm btn-borrar-tarjeta';
+              btnBorrar.innerHTML = '<i class="bi bi-trash3-fill"></i> Borrar Tarjeta';
+              btnBorrar.title = 'Eliminar esta tarjeta por completo';
+              btnBorrar.onclick = function() {
+                if (typeof window.eliminarTarjetaCompleta === 'function') window.eliminarTarjetaCompleta(car.id, car.imagen);
+              };
+              card.appendChild(btnBorrar);
+
+              if (!isGlobalEditModeActive()) {
+                hideNonNameButtonsOnCard(card);
+              }
+
+              container.appendChild(card);
+              bumpVisibleCarCount(nextNum);
+              window.__nachoNewCarIds[String(car.id)] = true;
+              persistUnsavedIds(window.__nachoNewCarIds);
+              scrollToCarCard({ id: car.id, imagen: car.imagen, at: Date.now() });
+              return true;
+            } catch (_aErr) {
+              return false;
+            }
+          }
+
+          window.__nachoAppendNewCarDefault = appendNewCarCardToDom;
+
           function consumePendingScrollToCar() {
             if (window.__nachoScrollTargetConsumed) return;
             window.__nachoScrollTargetConsumed = true;
@@ -740,6 +889,7 @@ object WebAppEnhancements {
                       throw new Error('Error al subir imagen');
                     }
 
+                    var prePostCache = window.__nachoCatalogCache;
                     var insResp = await fetch(sbCfg.url + '/rest/v1/ca', {
                       method: 'POST',
                       headers: {
@@ -762,18 +912,32 @@ object WebAppEnhancements {
                     var inserted = Array.isArray(insRows) ? insRows[0] : insRows;
                     input.value = '';
                     if (cacheWarmPromise) {
-                      await Promise.race([cacheWarmPromise, new Promise(function(r) { setTimeout(r, 400); })]);
+                      await Promise.race([cacheWarmPromise, new Promise(function(r) { setTimeout(r, 450); })]);
                     }
                     if (inserted && inserted.id !== undefined) {
                       window.__nachoNewCarIds[String(inserted.id)] = true;
                       persistUnsavedIds(window.__nachoNewCarIds);
                       try {
-                        if (window.__nachoCatalogCache && typeof window.__nachoCatalogCache.body === 'string') {
-                          var curArr = JSON.parse(window.__nachoCatalogCache.body);
+                        var baseEntry = (window.__nachoCatalogCache && typeof window.__nachoCatalogCache.body === 'string')
+                          ? window.__nachoCatalogCache
+                          : ((prePostCache && typeof prePostCache.body === 'string') ? prePostCache : null);
+                        if (baseEntry && baseEntry.body.charAt(0) === '[') {
+                          var curArr = JSON.parse(baseEntry.body);
                           if (Array.isArray(curArr)) {
-                            curArr.push(inserted);
-                            window.__nachoCatalogCache.body = JSON.stringify(curArr);
-                            window.__nachoCatalogCache.at = Date.now();
+                            var exists = false;
+                            for (var ei = curArr.length - 1; ei >= 0; ei--) {
+                              if (curArr[ei] && String(curArr[ei].id) === String(inserted.id)) {
+                                exists = true;
+                                break;
+                              }
+                            }
+                            if (!exists) curArr.push(inserted);
+                            window.__nachoCatalogVersion++;
+                            window.__nachoCatalogCache = {
+                              body: JSON.stringify(curArr),
+                              contentType: 'application/json; charset=utf-8',
+                              at: Date.now()
+                            };
                           }
                         }
                       } catch (_apErr) {}
@@ -1837,6 +2001,18 @@ object WebAppEnhancements {
               window.__nachoCatalogCache = null;
               window.__nachoCatalogWarming = false;
               scheduleWarmCatalogCache(900);
+            };
+
+            window.__nachoSetCatalogCacheRows = function(rows) {
+              if (!Array.isArray(rows) || !rows.length) return false;
+              window.__nachoCatalogVersion++;
+              window.__nachoCatalogWarming = false;
+              window.__nachoCatalogCache = {
+                body: JSON.stringify(rows),
+                contentType: 'application/json; charset=utf-8',
+                at: Date.now()
+              };
+              return true;
             };
 
             window.fetch = function(input, init) {

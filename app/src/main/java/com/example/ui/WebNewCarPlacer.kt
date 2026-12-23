@@ -894,7 +894,8 @@ object WebNewCarPlacer {
                 if (String(newCarRow.id) !== String(finalIdForNewCar)) {
                   transferUnsavedCarId(newCarRow.id, finalIdForNewCar);
                 }
-                // Build exact post-save snapshot so reload shows updated order in 0ms without extra Supabase GET
+                // Build exact post-save snapshot and refresh DOM in-place in 0ms (fallback to reload only if needed)
+                var savedSnap = null;
                 try {
                   var snap = Array.isArray(window.__nachoPlaceFullSnapshot) ? window.__nachoPlaceFullSnapshot.slice() : [];
                   if (snap.length) {
@@ -904,18 +905,28 @@ object WebNewCarPlacer {
                       var rep = jobMap[String(snap[si].id)];
                       if (rep) snap[si] = Object.assign({ id: snap[si].id }, rep);
                     }
-                    saveFreshCatalogForReload(snap);
+                    savedSnap = snap;
+                    if (typeof window.__nachoSetCatalogCacheRows === 'function') {
+                      window.__nachoSetCatalogCacheRows(snap);
+                    } else {
+                      window.__nachoCatalogCache = {
+                        body: JSON.stringify(snap),
+                        contentType: 'application/json; charset=utf-8',
+                        at: Date.now()
+                      };
+                    }
                   }
                 } catch (_sfErr) {}
                 setStatus('Ubicado ✓', 'ok');
                 setTimeout(function() {
                   closePlacementOverlay();
+                  if (savedSnap) saveFreshCatalogForReload(savedSnap);
                   try {
                     window.location.replace(window.location.pathname || '/');
                   } catch (_e) {
                     window.location.reload();
                   }
-                }, 60);
+                }, 40);
               } catch (_err) {
                 for (var r = 0; r < applied.length; r++) {
                   try { await patchCarRow(cfg, applied[r].id, applied[r].oldPayload); } catch (_rb) {}
@@ -966,12 +977,16 @@ object WebNewCarPlacer {
                 at: Date.now()
               };
               if (carInfo && carInfo.__fromFastUpload) {
+                if (typeof window.__nachoAppendNewCarDefault === 'function' && window.__nachoAppendNewCarDefault(carInfo)) {
+                  return;
+                }
+                window.__nachoBlockAutoTopUntil = Date.now() + 2800;
+                var cached = readRawCachedRows();
                 try {
                   if (window.sessionStorage) {
                     window.sessionStorage.setItem('nacho_scroll_to_car_v1', JSON.stringify(targetInfo));
                   }
                 } catch (_scErr) {}
-                var cached = readRawCachedRows();
                 if (cached && cached.length) saveFreshCatalogForReload(cached);
                 try {
                   window.location.replace(window.location.pathname || '/');
