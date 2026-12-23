@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -323,22 +325,17 @@ fun WebAppScreen(
         }
     }
 
-    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    LaunchedEffect(isImeVisible) {
-        if (!isImeVisible) {
-            mainWebView?.let { wv ->
-                wv.post {
-                    wv.requestLayout()
-                    wv.invalidate()
-                    wv.evaluateJavascript(
-                        "try{window.dispatchEvent(new Event('resize'));if(typeof window.ajustarAlturaBarraSuperior==='function')window.ajustarAlturaBarraSuperior();if(typeof window.ajustarAlturaBarraVistas==='function')window.ajustarAlturaBarraVistas();}catch(e){}",
-                        null
-                    )
-                }
-                wv.postDelayed({
-                    wv.requestLayout()
-                    wv.invalidate()
-                }, 220L)
+    val density = LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val isImeVisible = imeBottomPx > 0
+    val imeBottomDp = with(density) { imeBottomPx.toDp().value.toInt() }
+    LaunchedEffect(imeBottomDp) {
+        mainWebView?.let { wv ->
+            wv.post {
+                wv.evaluateJavascript(
+                    "try{if(typeof window.__nachoSetImePadding==='function'){window.__nachoSetImePadding($imeBottomDp);}}catch(e){}",
+                    null
+                )
             }
         }
     }
@@ -346,7 +343,7 @@ fun WebAppScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = ObsidianVoid,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Box(

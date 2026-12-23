@@ -2017,6 +2017,7 @@ object WebAppEnhancements {
                 if (shouldBlockEmptySearch()) {
                   return;
                 }
+                dismissKeyboardForNavigation();
                 var input = document.getElementById('inputBuscar');
                 var valBefore = input ? String(input.value || '').trim() : '';
                 var panelLens = document.getElementById('panelLens');
@@ -2076,10 +2077,26 @@ object WebAppEnhancements {
                   e.preventDefault();
                   e.stopPropagation();
                   e.stopImmediatePropagation();
+                  return;
                 }
+                dismissKeyboardForNavigation();
               }, true);
             }
           }
+
+          window.__nachoSetImePadding = function(dp) {
+            var px = parseInt(dp, 10) || 0;
+            if (!document.body) return;
+            if (px > 0) {
+              document.body.style.setProperty('padding-bottom', (92 + px) + 'px', 'important');
+              var ae = document.activeElement;
+              if (ae && ae.tagName === 'TEXTAREA' && ae.closest && ae.closest('.ca-card')) {
+                try { ae.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_s) {}
+              }
+            } else {
+              document.body.style.removeProperty('padding-bottom');
+            }
+          };
 
           function dismissKeyboardForNavigation() {
             try {

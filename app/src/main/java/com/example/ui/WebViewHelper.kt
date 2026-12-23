@@ -110,16 +110,6 @@ private class UpdaterMenuBridge(
                     val imm = webView.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
                     imm?.hideSoftInputFromWindow(webView.windowToken, 0)
                     webView.clearFocus()
-                    webView.requestLayout()
-                    webView.invalidate()
-                    webView.postDelayed({
-                        webView.requestLayout()
-                        webView.invalidate()
-                    }, 220L)
-                    webView.postDelayed({
-                        webView.requestLayout()
-                        webView.invalidate()
-                    }, 420L)
                 } catch (_: Exception) {
                 }
             }
