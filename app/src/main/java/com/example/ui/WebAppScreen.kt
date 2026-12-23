@@ -90,6 +90,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -322,15 +323,36 @@ fun WebAppScreen(
         }
     }
 
+    val isImeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    LaunchedEffect(isImeVisible) {
+        if (!isImeVisible) {
+            mainWebView?.let { wv ->
+                wv.post {
+                    wv.requestLayout()
+                    wv.invalidate()
+                    wv.evaluateJavascript(
+                        "try{window.dispatchEvent(new Event('resize'));if(typeof window.ajustarAlturaBarraSuperior==='function')window.ajustarAlturaBarraSuperior();if(typeof window.ajustarAlturaBarraVistas==='function')window.ajustarAlturaBarraVistas();}catch(e){}",
+                        null
+                    )
+                }
+                wv.postDelayed({
+                    wv.requestLayout()
+                    wv.invalidate()
+                }, 220L)
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = ObsidianVoid,
-        contentWindowInsets = WindowInsets.safeDrawing.union(WindowInsets.ime),
+        contentWindowInsets = WindowInsets.safeDrawing,
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
     ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(ObsidianVoid)
                 .padding(innerPadding)
         ) {
             AndroidView(
@@ -520,12 +542,13 @@ fun WebAppScreen(
                 }
             }
 
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(30.dp)
-                    .align(Alignment.BottomStart)
-            ) {
+            if (!isImeVisible) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(30.dp)
+                        .align(Alignment.BottomStart)
+                ) {
                 Box(
                     modifier = Modifier
                         .offset(x = maxWidth * 0.19f)
@@ -551,6 +574,7 @@ fun WebAppScreen(
                             maxLines = 1,
                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
+                    }
                     }
                 }
             }

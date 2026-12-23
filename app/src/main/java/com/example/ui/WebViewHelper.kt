@@ -18,6 +18,7 @@ import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.JsPromptResult
@@ -97,6 +98,30 @@ private class UpdaterMenuBridge(
         webView.post {
             if (isTrustedPage()) {
                 onOpenUpdates()
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun hideKeyboard() {
+        webView.post {
+            if (isTrustedPage()) {
+                try {
+                    val imm = webView.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+                    imm?.hideSoftInputFromWindow(webView.windowToken, 0)
+                    webView.clearFocus()
+                    webView.requestLayout()
+                    webView.invalidate()
+                    webView.postDelayed({
+                        webView.requestLayout()
+                        webView.invalidate()
+                    }, 220L)
+                    webView.postDelayed({
+                        webView.requestLayout()
+                        webView.invalidate()
+                    }, 420L)
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -907,7 +932,7 @@ fun createConfiguredWebView(
         ViewGroup.LayoutParams.MATCH_PARENT,
         ViewGroup.LayoutParams.MATCH_PARENT
     )
-    webView.setBackgroundColor(android.graphics.Color.parseColor("#141C29"))
+    webView.setBackgroundColor(android.graphics.Color.parseColor("#04060C"))
     webView.isVerticalScrollBarEnabled = true
     webView.isHorizontalScrollBarEnabled = false
 

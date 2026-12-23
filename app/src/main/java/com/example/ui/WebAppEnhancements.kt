@@ -337,6 +337,8 @@ object WebAppEnhancements {
           }
 
           function isGlobalEditModeActive() {
+            var aviso = document.getElementById('avisoModoEdicion');
+            if (aviso && !aviso.classList.contains('d-none')) return true;
             var grid = document.querySelector('.categorias-grid');
             if (grid && grid.classList.contains('edicion-categorias-activa')) return true;
             var btnLibre = document.getElementById('btnEdicionLibre');
@@ -369,6 +371,8 @@ object WebAppEnhancements {
             }
           }
 
+          var NON_NAME_CONTROL_SELS = '.fila-imagen-principal, .btn-modificar, .fila-imagen-3d, .btn-imagen2d, .btn-borrar-tarjeta, .btn-eliminar-logo, .btn-papelera-imagen, .btn-logo, .btn-eliminar';
+
           function isUnnamedCardTextarea(ta) {
             if (!ta) return false;
             var savedOld = String(ta.getAttribute('data-old') || '').trim();
@@ -377,19 +381,36 @@ object WebAppEnhancements {
 
           function hideNonNameButtonsOnCard(card) {
             if (!card) return;
-            var sels = '.fila-imagen-principal, .btn-modificar, .fila-imagen-3d, .btn-imagen2d, .btn-borrar-tarjeta, .btn-eliminar-logo, .btn-papelera-imagen, .btn-logo, .btn-eliminar';
-            var els = card.querySelectorAll(sels);
+            var els = card.querySelectorAll(NON_NAME_CONTROL_SELS);
             for (var i = 0; i < els.length; i++) {
               els[i].style.setProperty('display', 'none', 'important');
+              els[i].setAttribute('data-nacho-locked-hide', 'true');
             }
           }
 
           function clearForcedButtonHideOnCard(card) {
             if (!card) return;
-            var sels = '.fila-imagen-principal, .btn-modificar, .fila-imagen-3d, .btn-imagen2d, .btn-borrar-tarjeta, .btn-eliminar-logo, .btn-papelera-imagen, .btn-logo, .btn-eliminar';
-            var els = card.querySelectorAll(sels);
+            var els = card.querySelectorAll('[data-nacho-locked-hide="true"]');
             for (var i = 0; i < els.length; i++) {
               els[i].style.removeProperty('display');
+              els[i].removeAttribute('data-nacho-locked-hide');
+            }
+          }
+
+          function restoreNormalLockedCard(card, ta) {
+            if (!card) return;
+            card.removeAttribute('data-nacho-unnamed-edit');
+            // NEVER remove inline display:none when global edit mode is off!
+            // Keep all edit/delete/3D/principal buttons strictly hidden until Editar is pressed.
+            if (!isGlobalEditModeActive()) {
+              hideNonNameButtonsOnCard(card);
+              if (ta) {
+                ta.setAttribute('readonly', 'true');
+                ta.style.pointerEvents = 'none';
+                ta.classList.add('bloqueado');
+              }
+            } else {
+              clearForcedButtonHideOnCard(card);
             }
           }
 
@@ -399,6 +420,12 @@ object WebAppEnhancements {
               var hasGlobalClass = document.body.classList.contains('nacho-global-edit');
               if (globalEdit && !hasGlobalClass) {
                 document.body.classList.add('nacho-global-edit');
+                // When global Editar / Edición Libre turns ON, release our hidden markers so the site can show controls
+                var lockedNodes = document.querySelectorAll('[data-nacho-locked-hide="true"]');
+                for (var li = 0; li < lockedNodes.length; li++) {
+                  lockedNodes[li].style.removeProperty('display');
+                  lockedNodes[li].removeAttribute('data-nacho-locked-hide');
+                }
               } else if (!globalEdit && hasGlobalClass) {
                 document.body.classList.remove('nacho-global-edit');
               }
@@ -422,8 +449,9 @@ object WebAppEnhancements {
                   changed = true;
                 }
                 if (card.getAttribute('data-nacho-unnamed-edit') === 'true') {
-                  card.removeAttribute('data-nacho-unnamed-edit');
-                  clearForcedButtonHideOnCard(card);
+                  restoreNormalLockedCard(card, ta);
+                } else if (!globalEdit && card.querySelector('[data-nacho-locked-hide="true"]')) {
+                  hideNonNameButtonsOnCard(card);
                 }
                 if (ta.classList.contains('nacho-new-car-editable')) {
                   ta.classList.remove('nacho-new-car-editable');
@@ -596,18 +624,13 @@ object WebAppEnhancements {
                   if (!resp.ok) throw new Error('HTTP ' + resp.status);
                   delete window.__nachoNewCarIds[id];
                   persistUnsavedIds(window.__nachoNewCarIds);
-                  card.removeAttribute('data-nacho-unnamed-edit');
-                  clearForcedButtonHideOnCard(card);
                   ta.dataset.old = nuevoNombre;
                   ta.setAttribute('data-old', nuevoNombre);
                   ta.value = nuevoNombre;
                   ta.classList.remove('nombre-placeholder');
                   ta.classList.remove('nacho-new-car-editable');
-                  if (!isGlobalEditModeActive()) {
-                    ta.setAttribute('readonly', 'true');
-                    ta.style.pointerEvents = 'none';
-                    ta.classList.add('bloqueado');
-                  }
+                  restoreNormalLockedCard(card, ta);
+                  dismissKeyboardForNavigation();
                   if (typeof window.__nachoInvalidateCatalogCache === 'function') {
                     window.__nachoInvalidateCatalogCache();
                   }
@@ -1898,9 +1921,29 @@ object WebAppEnhancements {
                 e.stopPropagation();
                 input.value = '';
                 window.__nachoUserTypedSearch = false;
+                window.__nachoLastManualSearch = '';
+                window.__nachoLastLensSearch = '';
                 try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (_ev) {}
-                try { input.focus(); } catch (_f) {}
                 updateSearchClearVisibility();
+                var lensBanner = document.getElementById('textoLensPersistente');
+                if (lensBanner) {
+                  lensBanner.textContent = '';
+                  lensBanner.classList.add('d-none');
+                }
+                var inSelection = !!document.querySelector('.ca-card-seleccion, #btnGuardarSeleccionn, #btnCancelarSeleccion');
+                if (!inSelection && typeof window.irVistaPrincipal === 'function') {
+                  var btnAtrasWrap = document.getElementById('contenedorBotonAtras');
+                  var atrasShown = !!(btnAtrasWrap && window.getComputedStyle(btnAtrasWrap).display !== 'none');
+                  var resNode = document.getElementById('resultadoBusqueda');
+                  var resLabel = resNode ? String(resNode.textContent || '').trim().toLowerCase() : '';
+                  var hasSearchCards = !!document.querySelector('#ca-container .nacho-search-hl-name, #ca-container .nombre-textarea.busqueda-lens, #ca-container .nombre-textarea[style*="#fff5f5"], #ca-container .nombre-textarea[style*="rgb(255, 245, 245)"]');
+                  if (hasSearchCards || atrasShown || (resLabel && resLabel !== 'general')) {
+                    dismissKeyboardForNavigation();
+                    window.irVistaPrincipal();
+                    return;
+                  }
+                }
+                try { input.focus(); } catch (_f) {}
               });
               wrap.appendChild(clearBtn);
             }
@@ -2038,9 +2081,57 @@ object WebAppEnhancements {
             }
           }
 
+          function dismissKeyboardForNavigation() {
+            try {
+              var ae = document.activeElement;
+              if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) {
+                if (typeof ae.blur === 'function') ae.blur();
+              }
+            } catch (_aeErr) {}
+            try {
+              var closedDialogs = document.querySelectorAll('.modal:not(.show) .modal-dialog-centered');
+              for (var di = 0; di < closedDialogs.length; di++) {
+                closedDialogs[di].style.transform = '';
+              }
+            } catch (_mdErr) {}
+            try {
+              if (window.AndroidUpdaterBridge && typeof window.AndroidUpdaterBridge.hideKeyboard === 'function') {
+                window.AndroidUpdaterBridge.hideKeyboard();
+              }
+            } catch (_hkErr) {}
+          }
+
+          function installKeyboardDismissOnNav() {
+            if (!window.__nachoNavKbDismissBound) {
+              window.__nachoNavKbDismissBound = true;
+              document.addEventListener('click', function(e) {
+                var target = e.target;
+                if (!target || typeof target.closest !== 'function') return;
+                if (target.closest('#btnPaginaPrincipal, #btnVistaGeneral, #btnAtras, #btnCategorias, #btnConfig, #btnLensCamara, #zonaBuscar button.btn-primary, .dropdown-item-cat, #btnAbajo, #btnArriba, #btnDescargarExcel')) {
+                  dismissKeyboardForNavigation();
+                }
+              }, true);
+            }
+            var navFns = ['irVistaPrincipal', 'irVistaGeneral', 'volverAtras'];
+            for (var ni = 0; ni < navFns.length; ni++) {
+              (function(fnName) {
+                var flag = '__nachoKbWrapped_' + fnName;
+                if (typeof window[fnName] === 'function' && !window[flag]) {
+                  window[flag] = true;
+                  var orig = window[fnName];
+                  window[fnName] = function() {
+                    dismissKeyboardForNavigation();
+                    return orig.apply(this, arguments);
+                  };
+                }
+              })(navFns[ni]);
+            }
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             installSearchClearAndLensFixes();
+            installKeyboardDismissOnNav();
             if (!window.__nachoEnhancementsFullyInstalled) {
               installInstantCatalogCache();
               installNewCarAutoEdit();
