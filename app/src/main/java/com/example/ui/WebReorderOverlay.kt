@@ -568,11 +568,30 @@ object WebReorderOverlay {
             return rows.filter(isValidReorderCar);
           }
 
+          var BULK_OFF_KEY = 'nacho_bulk_upsert_off_v1';
+
+          function isBulkUpsertDisabled() {
+            if (window.__nachoBulkUpsertDisabled) return true;
+            try {
+              var ts = parseInt(localStorage.getItem(BULK_OFF_KEY) || '0', 10);
+              if (ts && (Date.now() - ts < 3600000)) {
+                window.__nachoBulkUpsertDisabled = true;
+                return true;
+              }
+            } catch (_e) {}
+            return false;
+          }
+
+          function markBulkUpsertDisabled() {
+            window.__nachoBulkUpsertDisabled = true;
+            try { localStorage.setItem(BULK_OFF_KEY, String(Date.now())); } catch (_e) {}
+          }
+
           async function fetchWithTimeout(url, opts, timeoutMs) {
             var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
             var timer = null;
             if (ctrl) {
-              timer = setTimeout(function() { try { ctrl.abort(); } catch (_a) {} }, timeoutMs || 12000);
+              timer = setTimeout(function() { try { ctrl.abort(); } catch (_a) {} }, timeoutMs || 6000);
               opts = Object.assign({}, opts, { signal: ctrl.signal });
             }
             try {
@@ -588,7 +607,7 @@ object WebReorderOverlay {
               rows.push(Object.assign({ id: jobs[i].id }, jobs[i].newPayload));
             }
             var resp = await fetchWithTimeout(
-              cfg.url + '/rest/v1/ca',
+              cfg.url + '/rest/v1/ca?on_conflict=id',
               {
                 method: 'POST',
                 headers: {
@@ -599,7 +618,7 @@ object WebReorderOverlay {
                 },
                 body: JSON.stringify(rows)
               },
-              15000
+              5500
             );
             if (!resp.ok) {
               var err = new Error('HTTP ' + resp.status);
@@ -621,7 +640,7 @@ object WebReorderOverlay {
                 },
                 body: JSON.stringify(payload)
               },
-              12000
+              6000
             );
             if (!resp.ok) {
               throw new Error('HTTP ' + resp.status);
@@ -859,19 +878,24 @@ object WebReorderOverlay {
                 var applied = [];
                 try {
                   var savedViaBulk = false;
-                  if (!window.__nachoBulkUpsertDisabled && jobs.length > 2) {
+                  if (!isBulkUpsertDisabled() && jobs.length > 2) {
                     try {
                       await upsertBatch(cfg, jobs);
                       savedViaBulk = true;
                     } catch (bulkErr) {
                       if (bulkErr && bulkErr.status && bulkErr.status >= 400 && bulkErr.status < 500) {
-                        window.__nachoBulkUpsertDisabled = true;
+                        markBulkUpsertDisabled();
                       }
                     }
                   }
                   if (!savedViaBulk) {
-                    setStatus('Guardando orden (' + jobs.length + ')...', 'saving');
-                    await patchBatch(cfg, jobs, 16, function(job) { applied.push(job); });
+                    setStatus('Guardando 0/' + jobs.length + '...', 'saving');
+                    await patchBatch(cfg, jobs, 24, function(job) {
+                      applied.push(job);
+                      if (applied.length === jobs.length || applied.length % 10 === 0) {
+                        setStatus('Guardando ' + applied.length + '/' + jobs.length + '...', 'saving');
+                      }
+                    });
                   }
                   state.savingCount = Math.max(0, state.savingCount - 1);
                   if (state.savingCount === 0) setStatus('Guardado ✓', 'ok');

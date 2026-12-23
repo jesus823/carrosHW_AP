@@ -528,10 +528,189 @@ object WebAppEnhancements {
               };
             }
 
+            function getCloudinaryConfig() {
+              if (window.__nachoCloudCfg) return window.__nachoCloudCfg;
+              var scripts = document.querySelectorAll('script');
+              var cloudName = '';
+              var preset = '';
+              for (var i = 0; i < scripts.length; i++) {
+                var txt = scripts[i].textContent || '';
+                if (!txt) continue;
+                if (!cloudName) {
+                  var cm = txt.match(/CLOUD_NAME\s*=\s*['"]([^'"]+)['"]/);
+                  if (cm && cm[1]) cloudName = cm[1];
+                }
+                if (!preset) {
+                  var pm = txt.match(/CLOUD_PRESET\s*=\s*['"]([^'"]+)['"]/);
+                  if (pm && pm[1]) preset = pm[1];
+                }
+                if (cloudName && preset) break;
+              }
+              if (cloudName && preset) {
+                window.__nachoCloudCfg = { cloudName: cloudName, preset: preset };
+                return window.__nachoCloudCfg;
+              }
+              return null;
+            }
+
+            function hideLoadingModalNow() {
+              try {
+                var mc = document.getElementById('modalCargando');
+                if (mc && window.bootstrap && window.bootstrap.Modal) {
+                  var inst = window.bootstrap.Modal.getInstance(mc);
+                  if (inst && typeof inst.hide === 'function') inst.hide();
+                }
+                if (mc) {
+                  mc.classList.remove('show');
+                  mc.style.display = 'none';
+                  mc.setAttribute('aria-hidden', 'true');
+                }
+                var bds = document.querySelectorAll('.modal-backdrop');
+                for (var bi = 0; bi < bds.length; bi++) {
+                  if (!document.querySelector('.modal.show')) {
+                    if (bds[bi].parentElement) bds[bi].parentElement.removeChild(bds[bi]);
+                  }
+                }
+                if (!document.querySelector('.modal.show') && document.body) {
+                  document.body.classList.remove('modal-open');
+                  document.body.style.removeProperty('overflow');
+                  document.body.style.removeProperty('padding-right');
+                }
+              } catch (_hmErr) {}
+            }
+
+            async function fastPrepareUploadBlob(file) {
+              if (!file) return null;
+              // Android native already compresses photos to <= 1080px JPEG q=76 (~90-140KB).
+              // Skip slow WebView FileReader + Image + canvas double-encoding!
+              if (file.size <= 420000) return file;
+              if (typeof createImageBitmap === 'function') {
+                try {
+                  var bmp = await createImageBitmap(file);
+                  var maxDim = 1080;
+                  var w = bmp.width || 1;
+                  var h = bmp.height || 1;
+                  if (w > h && w > maxDim) {
+                    h = Math.max(1, Math.round(h * maxDim / w));
+                    w = maxDim;
+                  } else if (h > maxDim) {
+                    w = Math.max(1, Math.round(w * maxDim / h));
+                    h = maxDim;
+                  }
+                  var canvas = document.createElement('canvas');
+                  canvas.width = w;
+                  canvas.height = h;
+                  canvas.getContext('2d').drawImage(bmp, 0, 0, w, h);
+                  if (bmp.close) bmp.close();
+                  var blob = await new Promise(function(res) {
+                    canvas.toBlob(function(b) { res(b || file); }, 'image/jpeg', 0.76);
+                  });
+                  return blob || file;
+                } catch (_cbErr) {
+                  return file;
+                }
+              }
+              return file;
+            }
+
             if (typeof window.agregarCAAutomatico === 'function' && !window.__nachoUploadAutoEditPatched) {
               window.__nachoUploadAutoEditPatched = true;
               var origAgregar = window.agregarCAAutomatico;
               window.agregarCAAutomatico = async function(input) {
+                var file = input && input.files && input.files[0];
+                var inCategory = !!(document.body && document.body.classList && document.body.classList.contains('nacho-hide-search-in-cat'));
+                var sbCfg = getSupabaseConfig();
+                var clCfg = getCloudinaryConfig();
+
+                // ULTRA-FAST SINGLE-PASS UPLOAD on main page (no double compression, no full SELECT wait, no scroll wait)
+                if (file && !inCategory && sbCfg && clCfg && typeof window.__nachoShowPlacementPromptFast === 'function') {
+                  if (window.__nachoFastUploadBusy) {
+                    input.value = '';
+                    return;
+                  }
+                  window.__nachoFastUploadBusy = true;
+                  try {
+                    var mc = document.getElementById('modalCargando');
+                    if (mc && window.bootstrap && window.bootstrap.Modal) {
+                      try { window.bootstrap.Modal.getOrCreateInstance(mc).show(); } catch (_sErr) {}
+                    }
+                    // Warm catalog cache in parallel with Cloudinary upload if missing
+                    var cacheWarmPromise = null;
+                    if (!window.__nachoCatalogCache || !window.__nachoCatalogCache.body) {
+                      cacheWarmPromise = fetch(sbCfg.url + '/rest/v1/ca?select=id,nombre,imagen,imagen2d,categoria&order=id.asc', {
+                        headers: { 'apikey': sbCfg.key, 'Authorization': 'Bearer ' + sbCfg.key }
+                      }).then(function(cr) { return cr.ok ? cr.text() : ''; }).then(function(txt) {
+                        if (txt && txt.charAt(0) === '[') {
+                          window.__nachoCatalogCache = { body: txt, contentType: 'application/json; charset=utf-8', at: Date.now() };
+                        }
+                      }).catch(function() {});
+                    }
+
+                    var uploadBlob = await fastPrepareUploadBlob(file);
+                    var fd = new FormData();
+                    fd.append('file', uploadBlob);
+                    fd.append('upload_preset', clCfg.preset);
+                    var clResp = await fetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(clCfg.cloudName) + '/image/upload', {
+                      method: 'POST',
+                      body: fd
+                    });
+                    var clJson = await clResp.json();
+                    if (!clJson || !clJson.secure_url) {
+                      throw new Error('Error al subir imagen');
+                    }
+
+                    var insResp = await fetch(sbCfg.url + '/rest/v1/ca', {
+                      method: 'POST',
+                      headers: {
+                        'apikey': sbCfg.key,
+                        'Authorization': 'Bearer ' + sbCfg.key,
+                        'Content-Type': 'application/json',
+                        'Prefer': 'return=representation'
+                      },
+                      body: JSON.stringify({
+                        nombre: 'Sin nombre',
+                        imagen: clJson.secure_url,
+                        imagen2d: null,
+                        categoria: null
+                      })
+                    });
+                    if (!insResp.ok) {
+                      throw new Error('HTTP ' + insResp.status);
+                    }
+                    var insRows = await insResp.json();
+                    var inserted = Array.isArray(insRows) ? insRows[0] : insRows;
+                    input.value = '';
+                    if (cacheWarmPromise) {
+                      await Promise.race([cacheWarmPromise, new Promise(function(r) { setTimeout(r, 400); })]);
+                    }
+                    if (inserted && inserted.id !== undefined) {
+                      window.__nachoNewCarIds[String(inserted.id)] = true;
+                      persistUnsavedIds(window.__nachoNewCarIds);
+                      try {
+                        if (window.__nachoCatalogCache && typeof window.__nachoCatalogCache.body === 'string') {
+                          var curArr = JSON.parse(window.__nachoCatalogCache.body);
+                          if (Array.isArray(curArr)) {
+                            curArr.push(inserted);
+                            window.__nachoCatalogCache.body = JSON.stringify(curArr);
+                            window.__nachoCatalogCache.at = Date.now();
+                          }
+                        }
+                      } catch (_apErr) {}
+                    }
+                    hideLoadingModalNow();
+                    window.__nachoShowPlacementPromptFast(inserted || { imagen: clJson.secure_url, categoria: null, nombre: 'Sin nombre', imagen2d: null });
+                    return;
+                  } catch (fastErr) {
+                    hideLoadingModalNow();
+                    // Fall back safely only if upload failed before insert; otherwise notify user
+                    alert('Error al subir imagen: ' + (fastErr && fastErr.message ? fastErr.message : 'conexion'));
+                    return;
+                  } finally {
+                    window.__nachoFastUploadBusy = false;
+                  }
+                }
+
+                // Fallback / category upload flow
                 var beforeIds = {};
                 var existingCards = document.querySelectorAll('.ca-card[data-id]');
                 for (var i = 0; i < existingCards.length; i++) {
@@ -543,15 +722,7 @@ object WebAppEnhancements {
                 try {
                   res = await origAgregar.apply(this, arguments);
                 } finally {
-                  setTimeout(function() {
-                    var mc = document.getElementById('modalCargando');
-                    if (mc && mc.classList.contains('show') && window.bootstrap && window.bootstrap.Modal) {
-                      try {
-                        var inst = window.bootstrap.Modal.getInstance(mc);
-                        if (inst) inst.hide();
-                      } catch (_mcErr) {}
-                    }
-                  }, 250);
+                  setTimeout(hideLoadingModalNow, 250);
                 }
                 try {
                   var afterCards = document.querySelectorAll('.ca-card[data-id]');
@@ -1555,11 +1726,36 @@ object WebAppEnhancements {
               });
             }
 
+            var warmDebounceTimer = null;
+            function scheduleWarmCatalogCache(delayMs) {
+              if (warmDebounceTimer) clearTimeout(warmDebounceTimer);
+              warmDebounceTimer = setTimeout(function() {
+                warmDebounceTimer = null;
+                warmCatalogCache();
+              }, delayMs || 900);
+            }
+
+            // Consume one-shot fresh catalog saved right before reload (after Ubicar -> OK or Default)
+            try {
+              var freshRaw = window.sessionStorage ? window.sessionStorage.getItem('nacho_fresh_catalog_v1') : null;
+              if (freshRaw) {
+                window.sessionStorage.removeItem('nacho_fresh_catalog_v1');
+                var freshObj = JSON.parse(freshRaw);
+                if (freshObj && typeof freshObj.body === 'string' && freshObj.body.charAt(0) === '[' && (Date.now() - (freshObj.at || 0) < 15000)) {
+                  window.__nachoCatalogCache = {
+                    body: freshObj.body,
+                    contentType: 'application/json; charset=utf-8',
+                    at: Date.now()
+                  };
+                }
+              }
+            } catch (_fcErr) {}
+
             window.__nachoInvalidateCatalogCache = function() {
               window.__nachoCatalogVersion++;
               window.__nachoCatalogCache = null;
               window.__nachoCatalogWarming = false;
-              setTimeout(warmCatalogCache, 600);
+              scheduleWarmCatalogCache(900);
             };
 
             window.fetch = function(input, init) {
@@ -1571,7 +1767,7 @@ object WebAppEnhancements {
                 window.__nachoCatalogCache = null;
                 window.__nachoCatalogWarming = false;
                 return origFetch.apply(this, arguments).then(function(resp) {
-                  setTimeout(warmCatalogCache, 600);
+                  scheduleWarmCatalogCache(1000);
                   return resp;
                 });
               }
@@ -1595,7 +1791,7 @@ object WebAppEnhancements {
             };
 
             /* Also clear cache when a new car name is saved or a logo is changed via our own hooks */
-            setTimeout(warmCatalogCache, 1000);
+            scheduleWarmCatalogCache(1000);
           }
 
           function installGlobalButtonPressFeedback() {

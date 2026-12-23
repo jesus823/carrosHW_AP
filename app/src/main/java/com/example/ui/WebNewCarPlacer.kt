@@ -5,10 +5,9 @@ package com.example.ui
  * and prompts the user: "¿Dónde quieres ubicar el carro?" with two options:
  *  - "Default": leaves the car at the end as usual.
  *  - "Ubicar": opens a 5-column placement window showing a slightly faded preview
- *    of the new car in the header next to "Salir", and small circular "+" buttons on
- *    every division between cars. Tapping "+" previews the car at that exact slot
- *    (shifting following cars aside) with "OK" (save to Supabase) or "Cancelar"
- *    (move the car back up to the header to choose another slot).
+ *    of the new car in the header, and small circular "+" buttons on every division
+ *    between cars. Tapping "+" previews the car at that exact slot (shifting following
+ *    cars aside) with a bottom bar ordered "Salir | Cancelar | OK".
  */
 object WebNewCarPlacer {
     fun buildJsInjector(): String = """
@@ -168,9 +167,9 @@ object WebNewCarPlacer {
               '  opacity: 0.24;',
               '}',
               '#nachoPlaceExitBtn {',
-              '  min-width: 68px;',
-              '  height: 36px;',
-              '  padding: 0 12px;',
+              '  height: 40px;',
+              '  min-width: 72px;',
+              '  padding: 0 14px;',
               '  border-radius: 10px;',
               '  border: 1px solid rgba(252, 165, 165, 0.45);',
               '  background: linear-gradient(135deg, #E11D48 0%, #BE123C 100%);',
@@ -179,13 +178,17 @@ object WebNewCarPlacer {
               '  font-weight: 800;',
               '  cursor: pointer;',
               '  touch-action: manipulation;',
+              '  flex: 1 1 0;',
+              '}',
+              '#nachoPlaceExitBtn:disabled {',
+              '  opacity: 0.5;',
               '}',
               '#nachoPlaceScroll {',
               '  flex: 1 1 auto;',
               '  overflow-y: auto;',
               '  overflow-x: hidden;',
               '  -webkit-overflow-scrolling: touch;',
-              '  padding: 12px 16px 110px 16px;',
+              '  padding: 12px 16px 124px 16px;',
               '  box-sizing: border-box;',
               '}',
               '#nachoPlaceGrid {',
@@ -284,45 +287,67 @@ object WebNewCarPlacer {
               '}',
               '#nachoPlaceConfirmBar {',
               '  position: fixed;',
-              '  left: 14px;',
-              '  right: 14px;',
-              '  bottom: 18px;',
+              '  left: 12px;',
+              '  right: 12px;',
+              '  bottom: 16px;',
               '  z-index: 47500;',
               '  background: rgba(15, 23, 42, 0.96);',
-              '  border: 2px solid #FACC15;',
+              '  border: 2px solid rgba(56, 189, 248, 0.48);',
               '  border-radius: 14px;',
               '  padding: 10px 12px;',
-              '  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(250, 204, 21, 0.35);',
-              '  display: none;',
-              '  align-items: center;',
-              '  justify-content: space-between;',
+              '  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);',
+              '  display: flex;',
+              '  flex-direction: column;',
+              '  align-items: stretch;',
               '  gap: 8px;',
               '}',
               '#nachoPlaceConfirmBar.nacho-open {',
-              '  display: flex;',
+              '  border-color: #FACC15;',
+              '  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65), 0 0 18px rgba(250, 204, 21, 0.35);',
               '}',
               '.nacho-pl-confirm-text {',
-              '  font-size: 13px;',
+              '  font-size: 12px;',
               '  font-weight: 700;',
-              '  color: #FEF08A;',
+              '  color: #CBD5E1;',
+              '  text-align: center;',
               '  min-width: 0;',
+              '  line-height: 1.2;',
+              '}',
+              '#nachoPlaceConfirmBar.nacho-open .nacho-pl-confirm-text {',
+              '  color: #FEF08A;',
               '}',
               '.nacho-pl-confirm-btns {',
               '  display: flex;',
               '  align-items: center;',
               '  gap: 8px;',
-              '  flex: 0 0 auto;',
+              '  width: 100%;',
               '}',
               '.nacho-pl-cbtn {',
-              '  height: 38px;',
-              '  min-width: 70px;',
-              '  padding: 0 14px;',
+              '  height: 40px;',
+              '  min-width: 72px;',
+              '  padding: 0 12px;',
               '  border-radius: 10px;',
               '  font-size: 13px;',
               '  font-weight: 800;',
               '  border: none;',
               '  cursor: pointer;',
               '  touch-action: manipulation;',
+              '  flex: 1 1 0;',
+              '}',
+              '.nacho-pl-cbtn:disabled {',
+              '  opacity: 0.45;',
+              '}',
+              '#nachoPlaceConfirmBar:not(.nacho-open) #nachoPlaceCancelBtn,',
+              '#nachoPlaceConfirmBar:not(.nacho-open) #nachoPlaceOkBtn {',
+              '  display: none;',
+              '}',
+              '#nachoPlaceConfirmBar:not(.nacho-open) #nachoPlaceExitBtn {',
+              '  flex: 0 0 auto;',
+              '  min-width: 112px;',
+              '  align-self: flex-start;',
+              '}',
+              '#nachoPlaceConfirmBar:not(.nacho-open) .nacho-pl-confirm-btns {',
+              '  justify-content: flex-start;',
               '}',
               '#nachoPlaceOkBtn {',
               '  background: linear-gradient(135deg, #22C55E 0%, #15803D 100%);',
@@ -433,11 +458,40 @@ object WebNewCarPlacer {
             } catch (_e) {}
           }
 
+          var BULK_OFF_KEY = 'nacho_bulk_upsert_off_v1';
+
+          function isBulkUpsertDisabled() {
+            if (window.__nachoBulkUpsertDisabled) return true;
+            try {
+              var ts = parseInt(localStorage.getItem(BULK_OFF_KEY) || '0', 10);
+              if (ts && (Date.now() - ts < 3600000)) {
+                window.__nachoBulkUpsertDisabled = true;
+                return true;
+              }
+            } catch (_e) {}
+            return false;
+          }
+
+          function markBulkUpsertDisabled() {
+            window.__nachoBulkUpsertDisabled = true;
+            try { localStorage.setItem(BULK_OFF_KEY, String(Date.now())); } catch (_e) {}
+          }
+
+          function saveFreshCatalogForReload(rows) {
+            try {
+              if (!Array.isArray(rows) || !rows.length || !window.sessionStorage) return;
+              window.sessionStorage.setItem('nacho_fresh_catalog_v1', JSON.stringify({
+                body: JSON.stringify(rows),
+                at: Date.now()
+              }));
+            } catch (_e) {}
+          }
+
           async function fetchWithTimeout(url, opts, timeoutMs) {
             var ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
             var timer = null;
             if (ctrl) {
-              timer = setTimeout(function() { try { ctrl.abort(); } catch (_a) {} }, timeoutMs || 12000);
+              timer = setTimeout(function() { try { ctrl.abort(); } catch (_a) {} }, timeoutMs || 6000);
               opts = Object.assign({}, opts, { signal: ctrl.signal });
             }
             try {
@@ -453,7 +507,7 @@ object WebNewCarPlacer {
               rows.push(Object.assign({ id: jobs[i].id }, jobs[i].newPayload));
             }
             var resp = await fetchWithTimeout(
-              cfg.url + '/rest/v1/ca',
+              cfg.url + '/rest/v1/ca?on_conflict=id',
               {
                 method: 'POST',
                 headers: {
@@ -464,7 +518,7 @@ object WebNewCarPlacer {
                 },
                 body: JSON.stringify(rows)
               },
-              15000
+              5500
             );
             if (!resp.ok) {
               var err = new Error('HTTP ' + resp.status);
@@ -486,7 +540,7 @@ object WebNewCarPlacer {
                 },
                 body: JSON.stringify(payload)
               },
-              12000
+              6000
             );
             if (!resp.ok) throw new Error('HTTP ' + resp.status);
           }
@@ -507,22 +561,56 @@ object WebNewCarPlacer {
             await Promise.all(workers);
           }
 
-          async function fetchAllNonOtrosCars() {
+          function readRawCachedRows() {
+            try {
+              var cached = window.__nachoCatalogCache;
+              if (cached && typeof cached.body === 'string' && cached.body.charAt(0) === '[') {
+                var parsed = JSON.parse(cached.body);
+                if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+              }
+            } catch (_e) {}
+            return null;
+          }
+
+          async function fetchAllRowsWithOtros() {
+            var cachedRows = readRawCachedRows();
+            if (cachedRows && cachedRows.length) return cachedRows;
             var cfg = getSupabaseConfig();
             if (!cfg) return [];
-            var resp = await fetch(
+            var resp = await fetchWithTimeout(
               cfg.url + '/rest/v1/ca?select=id,nombre,imagen,imagen2d,categoria&order=id.asc',
               {
                 headers: {
                   'apikey': cfg.key,
                   'Authorization': 'Bearer ' + cfg.key
                 }
-              }
+              },
+              8000
             );
             if (!resp.ok) return [];
             var rows = await resp.json();
-            if (!Array.isArray(rows)) return [];
-            return rows.filter(function(r) { return r && (r.imagen || r.imagen2d) && !isOtrosCar(r.categoria); });
+            return Array.isArray(rows) ? rows : [];
+          }
+
+          async function fetchAllNonOtrosCars(ensureCar) {
+            var raw = await fetchAllRowsWithOtros();
+            window.__nachoPlaceFullSnapshot = raw.slice();
+            var filtered = raw.filter(function(r) { return r && (r.imagen || r.imagen2d) && !isOtrosCar(r.categoria); });
+            if (ensureCar && ensureCar.imagen) {
+              var found = false;
+              for (var i = filtered.length - 1; i >= 0; i--) {
+                if ((ensureCar.id !== undefined && String(filtered[i].id) === String(ensureCar.id)) ||
+                    String(filtered[i].imagen || '') === String(ensureCar.imagen || '')) {
+                  found = true;
+                  break;
+                }
+              }
+              if (!found && ensureCar.id !== undefined) {
+                filtered.push(ensureCar);
+                window.__nachoPlaceFullSnapshot.push(ensureCar);
+              }
+            }
+            return filtered;
           }
 
           function hideSuccessModal() {
@@ -578,16 +666,7 @@ object WebNewCarPlacer {
             headerCar.src = toThumbUrl(newCarInfo.imagen || '');
             headerCar.alt = 'Carro nuevo';
 
-            var exitBtn = document.createElement('button');
-            exitBtn.id = 'nachoPlaceExitBtn';
-            exitBtn.type = 'button';
-            exitBtn.textContent = 'Salir';
-            exitBtn.onclick = function() {
-              closePlacementOverlay();
-            };
-
             rightWrap.appendChild(headerCar);
-            rightWrap.appendChild(exitBtn);
 
             header.appendChild(titleWrap);
             header.appendChild(rightWrap);
@@ -605,9 +684,19 @@ object WebNewCarPlacer {
 
             var confirmText = document.createElement('div');
             confirmText.className = 'nacho-pl-confirm-text';
+            confirmText.textContent = 'Toca un + para ubicar el carro';
 
             var confirmBtns = document.createElement('div');
             confirmBtns.className = 'nacho-pl-confirm-btns';
+
+            var exitBtn = document.createElement('button');
+            exitBtn.id = 'nachoPlaceExitBtn';
+            exitBtn.type = 'button';
+            exitBtn.textContent = 'Salir';
+            exitBtn.onclick = function() {
+              if (saving) return;
+              closePlacementOverlay();
+            };
 
             var okBtn = document.createElement('button');
             okBtn.id = 'nachoPlaceOkBtn';
@@ -621,6 +710,7 @@ object WebNewCarPlacer {
             cancelBtn.type = 'button';
             cancelBtn.textContent = 'Cancelar';
 
+            confirmBtns.appendChild(exitBtn);
             confirmBtns.appendChild(cancelBtn);
             confirmBtns.appendChild(okBtn);
             confirmBar.appendChild(confirmText);
@@ -636,12 +726,13 @@ object WebNewCarPlacer {
               statusEl.className = 'nacho-pl-status' + (cls ? (' ' + cls) : '');
             }
 
-            var allRows = await fetchAllNonOtrosCars();
+            var allRows = await fetchAllNonOtrosCars(newCarInfo);
             if (!overlay.isConnected) return;
 
             var srcIdx = -1;
             for (var f = allRows.length - 1; f >= 0; f--) {
-              if (String(allRows[f].imagen || '') === String(newCarInfo.imagen || '')) {
+              if ((newCarInfo.id !== undefined && String(allRows[f].id) === String(newCarInfo.id)) ||
+                  String(allRows[f].imagen || '') === String(newCarInfo.imagen || '')) {
                 srcIdx = f;
                 break;
               }
@@ -702,6 +793,7 @@ object WebNewCarPlacer {
                 grid.classList.remove('nacho-pl-previewing');
                 headerCar.classList.remove('nacho-pl-in-grid');
                 confirmBar.classList.remove('nacho-open');
+                confirmText.textContent = 'Toca un + para ubicar el carro';
                 setStatus('Toca un + para ubicar el carro', '');
               }
 
@@ -780,26 +872,41 @@ object WebNewCarPlacer {
               var applied = [];
               try {
                 var savedViaBulk = false;
-                if (!window.__nachoBulkUpsertDisabled && jobs.length > 2) {
+                if (!isBulkUpsertDisabled() && jobs.length > 2) {
                   try {
                     await upsertBatch(cfg, jobs);
                     savedViaBulk = true;
                   } catch (bulkErr) {
                     if (bulkErr && bulkErr.status && bulkErr.status >= 400 && bulkErr.status < 500) {
-                      window.__nachoBulkUpsertDisabled = true;
+                      markBulkUpsertDisabled();
                     }
                   }
                 }
                 if (!savedViaBulk) {
-                  setStatus('Guardando ubicación (' + jobs.length + ')...', 'saving');
-                  await patchBatch(cfg, jobs, 16, function(job) { applied.push(job); });
+                  setStatus('Guardando 0/' + jobs.length + '...', 'saving');
+                  await patchBatch(cfg, jobs, 24, function(job) {
+                    applied.push(job);
+                    if (applied.length === jobs.length || applied.length % 10 === 0) {
+                      setStatus('Guardando ' + applied.length + '/' + jobs.length + '...', 'saving');
+                    }
+                  });
                 }
                 if (String(newCarRow.id) !== String(finalIdForNewCar)) {
                   transferUnsavedCarId(newCarRow.id, finalIdForNewCar);
                 }
-                if (typeof window.__nachoInvalidateCatalogCache === 'function') {
-                  window.__nachoInvalidateCatalogCache();
-                }
+                // Build exact post-save snapshot so reload shows updated order in 0ms without extra Supabase GET
+                try {
+                  var snap = Array.isArray(window.__nachoPlaceFullSnapshot) ? window.__nachoPlaceFullSnapshot.slice() : [];
+                  if (snap.length) {
+                    var jobMap = {};
+                    for (var jm = 0; jm < jobs.length; jm++) jobMap[String(jobs[jm].id)] = jobs[jm].newPayload;
+                    for (var si = 0; si < snap.length; si++) {
+                      var rep = jobMap[String(snap[si].id)];
+                      if (rep) snap[si] = Object.assign({ id: snap[si].id }, rep);
+                    }
+                    saveFreshCatalogForReload(snap);
+                  }
+                } catch (_sfErr) {}
                 setStatus('Ubicado ✓', 'ok');
                 setTimeout(function() {
                   closePlacementOverlay();
@@ -808,7 +915,7 @@ object WebNewCarPlacer {
                   } catch (_e) {
                     window.location.reload();
                   }
-                }, 140);
+                }, 60);
               } catch (_err) {
                 for (var r = 0; r < applied.length; r++) {
                   try { await patchCarRow(cfg, applied[r].id, applied[r].oldPayload); } catch (_rb) {}
@@ -853,6 +960,15 @@ object WebNewCarPlacer {
             btnDefault.textContent = 'Default';
             btnDefault.onclick = function() {
               closePrompt();
+              if (carInfo && carInfo.__fromFastUpload) {
+                var cached = readRawCachedRows();
+                if (cached && cached.length) saveFreshCatalogForReload(cached);
+                try {
+                  window.location.replace(window.location.pathname || '/');
+                } catch (_e) {
+                  window.location.reload();
+                }
+              }
             };
 
             var btnUbicar = document.createElement('button');
@@ -903,31 +1019,56 @@ object WebNewCarPlacer {
             window.fetch = function(input, init) {
               var url = typeof input === 'string' ? input : (input && input.url ? input.url : '');
               var method = (init && init.method ? String(init.method) : (input && input.method ? String(input.method) : 'GET')).toUpperCase();
-              var isNewCarPost = method === 'POST' && url.indexOf('/rest/v1/ca') !== -1 && url.indexOf('id=eq.') === -1;
+              var isNewCarPost = method === 'POST' && url.indexOf('/rest/v1/ca') !== -1 && url.indexOf('id=eq.') === -1 && url.indexOf('on_conflict=') === -1;
+              var preferHeader = '';
+              try {
+                if (init && init.headers) {
+                  if (typeof init.headers.get === 'function') preferHeader = String(init.headers.get('Prefer') || '');
+                  else preferHeader = String(init.headers['Prefer'] || init.headers['prefer'] || '');
+                }
+              } catch (_ph) {}
+              if (preferHeader.indexOf('merge-duplicates') !== -1) isNewCarPost = false;
+
               var parsedBody = null;
               if (isNewCarPost && init && typeof init.body === 'string') {
                 try {
                   var b = JSON.parse(init.body);
-                  if (Array.isArray(b)) b = b[0];
+                  if (Array.isArray(b)) {
+                    if (b.length !== 1 || (b[0] && b[0].id !== undefined)) b = null;
+                    else b = b[0];
+                  } else if (b && b.id !== undefined) {
+                    b = null;
+                  }
                   if (b && b.imagen && !isOtrosCar(b.categoria)) {
                     parsedBody = { imagen: String(b.imagen), categoria: b.categoria || null };
                   }
                 } catch (_p) {}
               }
               var promise = origFetch.apply(this, arguments);
-              if (parsedBody) {
+              if (parsedBody && !window.__nachoFastUploadBusy) {
                 promise.then(function(resp) {
                   if (resp && resp.ok) {
                     bindSuccessModalListener();
                     pendingCar = { imagen: parsedBody.imagen, categoria: parsedBody.categoria, at: Date.now() };
                     if (fallbackTimer) clearTimeout(fallbackTimer);
-                    fallbackTimer = setTimeout(triggerPendingPrompt, 6500);
+                    fallbackTimer = setTimeout(triggerPendingPrompt, 2200);
                   }
                 }).catch(function() {});
               }
               return promise;
             };
           }
+
+          window.__nachoShowPlacementPromptFast = function(carRow) {
+            if (!carRow || !carRow.imagen) return;
+            pendingCar = null;
+            if (fallbackTimer) {
+              clearTimeout(fallbackTimer);
+              fallbackTimer = null;
+            }
+            hideSuccessModal();
+            showPlacementPrompt(Object.assign({}, carRow, { __fromFastUpload: true }));
+          };
 
           ensureStyles();
           bindSuccessModalListener();

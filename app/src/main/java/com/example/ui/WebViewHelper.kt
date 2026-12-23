@@ -1283,9 +1283,9 @@ fun stageWebViewUploadPreviews(context: Context, uris: List<Uri>): List<StagedUp
     }
 }
 
-private const val MAX_UPLOAD_DIMENSION_PX = 1440
-private const val UPLOAD_JPEG_QUALITY = 84
-private const val RAW_SKIP_MAX_BYTES = 350_000L
+private const val MAX_UPLOAD_DIMENSION_PX = 1080
+private const val UPLOAD_JPEG_QUALITY = 76
+private const val RAW_SKIP_MAX_BYTES = 180_000L
 
 private fun readExifMatrix(resolver: android.content.ContentResolver, uri: Uri): Matrix {
     val matrix = Matrix()
