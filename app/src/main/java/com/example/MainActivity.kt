@@ -38,6 +38,13 @@ class MainActivity : ComponentActivity() {
             )
         }
         var timerScheduled = false
+        var webAppAttached = false
+        val mountWebAppOnce = {
+            if (!webAppAttached && !isFinishing && !isDestroyed) {
+                webAppAttached = true
+                attachComposeWebApp(container)
+            }
+        }
         val nativeSplash = NativeBootSplashView(
             context = this,
             onFirstVideoFrame = {
@@ -48,6 +55,8 @@ class MainActivity : ComponentActivity() {
                         maybeDismissSplash()
                     }, 5000L)
                 }
+                // Let the hardware video decoder spin up smoothly before Chromium initializes underneath
+                mainHandler.postDelayed({ mountWebAppOnce() }, 350L)
             }
         ).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -61,12 +70,10 @@ class MainActivity : ComponentActivity() {
         splashView = nativeSplash
         setContentView(container)
 
-        // Hardware-accelerated TextureView plays the intro video smoothly while Compose + WebView mount underneath
+        // Fallback so WebView always starts loading even if a device delays first-frame callback
         mainHandler.postDelayed({
-            if (!isFinishing && !isDestroyed) {
-                attachComposeWebApp(container)
-            }
-        }, 300L)
+            mountWebAppOnce()
+        }, 1200L)
 
         // Safety fallback in case a device never emits the first-frame callback
         mainHandler.postDelayed({
@@ -75,7 +82,7 @@ class MainActivity : ComponentActivity() {
                 minTimeElapsed = true
                 maybeDismissSplash()
             }
-        }, 6200L)
+        }, 6500L)
     }
 
     private fun attachComposeWebApp(container: FrameLayout) {

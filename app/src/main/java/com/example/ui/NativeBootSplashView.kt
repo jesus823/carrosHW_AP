@@ -2,14 +2,14 @@ package com.example.ui
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.SurfaceTexture
+import android.graphics.PixelFormat
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.media.MediaPlayer
 import android.view.Gravity
-import android.view.Surface
-import android.view.TextureView
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -23,29 +23,31 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.R
 
 /**
- * Full-screen seamless black startup splash playing the trimmed widescreen intro video
- * (`res/raw/splash_intro.mp4`) edge-to-edge with zero border or colored flash.
- * Shows the exact extracted first frame underneath/over until hardware decoding renders
- * the first live video frame, making startup look instantaneous.
+ * Full-screen seamless black startup splash playing the letterbox-free 720x596 intro video
+ * (`res/raw/splash_intro.mp4`, Constrained Baseline, zero B-frames, 1s GOP) on a dedicated
+ * hardware-overlay [SurfaceView] so Chromium/Compose initialization underneath never stalls
+ * or drops video frames.
  */
 class NativeBootSplashView(
     context: Context,
     private val onFirstVideoFrame: (() -> Unit)? = null
-) : FrameLayout(context), TextureView.SurfaceTextureListener {
+) : FrameLayout(context), SurfaceHolder.Callback {
 
     private val density = resources.displayMetrics.density
     private val videoFrame: FrameLayout
-    private val videoTextureView: TextureView
+    private val videoSurfaceView: SurfaceView
     private val firstFrameView: ImageView
+    private val topFeather: View
+    private val bottomFeather: View
     private val bottomContainer: LinearLayout
     private val progressBar: ProgressBar
+    private val fadeCurtainView: View
 
     private var mediaPlayer: MediaPlayer? = null
-    private var videoSurface: Surface? = null
+    private var activeHolder: SurfaceHolder? = null
     private var isDismissing = false
     private var isReleased = false
     private var firstFrameNotified = false
-    private var playbackStarted = false
     private var currentProgress = 12
 
     init {
@@ -54,17 +56,19 @@ class NativeBootSplashView(
         contentDescription = context.getString(R.string.app_name)
         setBackgroundColor(Color.BLACK)
 
-        // Seamless edge-to-edge 16:9 video container (zero border, zero corner radius, zero colored backdrop)
+        // Dedicated hardware-overlay SurfaceView avoids RenderThread/UI jank while WebView boots
         videoFrame = FrameLayout(context).apply {
             setBackgroundColor(Color.BLACK)
         }
 
-        videoTextureView = TextureView(context).apply {
-            isOpaque = true
-            surfaceTextureListener = this@NativeBootSplashView
+        videoSurfaceView = SurfaceView(context).apply {
+            setZOrderOnTop(false)
+            setZOrderMediaOverlay(false)
+            holder.setFormat(PixelFormat.OPAQUE)
+            holder.addCallback(this@NativeBootSplashView)
         }
         videoFrame.addView(
-            videoTextureView,
+            videoSurfaceView,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         )
 
@@ -82,14 +86,14 @@ class NativeBootSplashView(
 
         // Soft top & bottom black feathering so the video dissolves seamlessly into the screen
         val featherH = (28f * density).toInt().coerceAtLeast(18)
-        val topFeather = View(context).apply {
+        topFeather = View(context).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(Color.BLACK, Color.TRANSPARENT)
             )
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-        val bottomFeather = View(context).apply {
+        bottomFeather = View(context).apply {
             background = GradientDrawable(
                 GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(Color.BLACK, Color.TRANSPARENT)
@@ -177,6 +181,18 @@ class NativeBootSplashView(
             )
         )
 
+        // Black curtain used exclusively during exit so SurfaceView never pops during alpha fade
+        fadeCurtainView = View(context).apply {
+            setBackgroundColor(Color.BLACK)
+            alpha = 0f
+            visibility = View.GONE
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        addView(
+            fadeCurtainView,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        )
+
         ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val hPad = (36f * density).toInt()
@@ -194,7 +210,6 @@ class NativeBootSplashView(
         val availableW = MeasureSpec.getSize(widthMeasureSpec)
         val availableH = MeasureSpec.getSize(heightMeasureSpec)
         if (availableW > 0 && availableH > 0) {
-            // Edge-to-edge full width matching letterbox-free 720:596 splash video (nearly 2x taller than 16:9 letterboxed!)
             val maxCardH = (availableH * 0.72f).toInt().coerceAtLeast(120)
             var cardW = availableW
             var cardH = (cardW * 596) / 720
@@ -228,12 +243,27 @@ class NativeBootSplashView(
     fun dismissSmoothly(onFinished: () -> Unit) {
         if (isDismissing) return
         isDismissing = true
-        animate()
-            .alpha(0f)
-            .setDuration(280L)
+        // Step 1: fade a black curtain over the SurfaceView plane
+        fadeCurtainView.alpha = 0f
+        fadeCurtainView.visibility = View.VISIBLE
+        fadeCurtainView.animate()
+            .alpha(1f)
+            .setDuration(170L)
             .withEndAction {
+                // Step 2: tear down SurfaceView hole cleanly while fully black, then fade into app
                 releasePlayer()
-                onFinished()
+                videoSurfaceView.visibility = View.GONE
+                firstFrameView.visibility = View.GONE
+                topFeather.visibility = View.GONE
+                bottomFeather.visibility = View.GONE
+                bottomContainer.visibility = View.GONE
+                animate()
+                    .alpha(0f)
+                    .setDuration(220L)
+                    .withEndAction {
+                        onFinished()
+                    }
+                    .start()
             }
             .start()
     }
@@ -247,39 +277,37 @@ class NativeBootSplashView(
         }
     }
 
-    override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
-        startPlayback(surfaceTexture)
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        activeHolder = holder
+        startPlayback(holder)
     }
 
-    override fun onSurfaceTextureSizeChanged(surfaceTexture: SurfaceTexture, width: Int, height: Int) = Unit
-
-    override fun onSurfaceTextureDestroyed(surfaceTexture: SurfaceTexture): Boolean {
-        releasePlayer()
-        return true
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        activeHolder = holder
     }
 
-    override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) {
-        if (playbackStarted && !firstFrameNotified) {
-            revealLiveVideoFrame()
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        if (activeHolder == holder) {
+            activeHolder = null
         }
+        releasePlayer()
     }
 
-    private fun startPlayback(surfaceTexture: SurfaceTexture) {
-        if (isReleased || isDismissing) return
+    private fun startPlayback(holder: SurfaceHolder) {
+        if (isDismissing) return
         releasePlayer()
         isReleased = false
-        playbackStarted = false
-        val surface = Surface(surfaceTexture)
-        videoSurface = surface
 
         runCatching {
             val mp = MediaPlayer()
             context.resources.openRawResourceFd(R.raw.splash_intro).use { afd ->
                 mp.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
-            mp.setSurface(surface)
+            mp.setDisplay(holder)
+            mp.setScreenOnWhilePlaying(true)
             mp.setVolume(0f, 0f)
             mp.isLooping = false
+            mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT)
             mp.setOnInfoListener { _, what, _ ->
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     revealLiveVideoFrame()
@@ -289,9 +317,12 @@ class NativeBootSplashView(
                 }
             }
             mp.setOnPreparedListener { player ->
-                if (!isReleased && !isDismissing) {
-                    playbackStarted = true
-                    runCatching { player.start() }
+                if (!isReleased && !isDismissing && activeHolder != null) {
+                    runCatching {
+                        player.start()
+                        // Safety reveal in case a vendor ROM omits MEDIA_INFO_VIDEO_RENDERING_START
+                        postDelayed({ revealLiveVideoFrame() }, 220L)
+                    }
                 }
             }
             mp.setOnErrorListener { _, _, _ ->
@@ -309,19 +340,14 @@ class NativeBootSplashView(
 
     private fun releasePlayer() {
         isReleased = true
-        playbackStarted = false
         mediaPlayer?.let { mp ->
             runCatching {
                 if (mp.isPlaying) mp.stop()
             }
-            runCatching { mp.setSurface(null) }
+            runCatching { mp.setDisplay(null) }
             runCatching { mp.release() }
         }
         mediaPlayer = null
-        videoSurface?.let { s ->
-            runCatching { s.release() }
-        }
-        videoSurface = null
     }
 
     override fun onDetachedFromWindow() {
