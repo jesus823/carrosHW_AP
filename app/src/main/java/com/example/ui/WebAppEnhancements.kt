@@ -414,6 +414,37 @@ object WebAppEnhancements {
             }
           }
 
+          function centerParenthesesText(text, useNbsp) {
+            var sp = useNbsp ? '\u00A0' : ' ';
+            return String(text || '').replace(/\(([^)]*)\)/g, function(_, contenido) {
+              var limpio = String(contenido || '').replace(/\u00A0/g, ' ').trim().replace(/\s+/g, sp);
+              return limpio ? ('(' + sp + limpio + sp + ')') : '()';
+            });
+          }
+
+          function normalizeCardParentheses() {
+            var tas = document.querySelectorAll('#ca-container:not(.vista-general) .nombre-textarea');
+            for (var i = 0; i < tas.length; i++) {
+              var ta = tas[i];
+              if (document.activeElement === ta) continue;
+              var curVal = String(ta.value || '');
+              if (curVal.indexOf('(') !== -1 && curVal.indexOf(')') !== -1) {
+                var formatted = centerParenthesesText(curVal, true);
+                if (formatted !== curVal) {
+                  ta.value = formatted;
+                }
+              }
+              var curOld = String(ta.getAttribute('data-old') || '');
+              if (curOld.indexOf('(') !== -1 && curOld.indexOf(')') !== -1) {
+                var formattedOld = centerParenthesesText(curOld, true);
+                if (formattedOld !== curOld) {
+                  ta.dataset.old = formattedOld;
+                  ta.setAttribute('data-old', formattedOld);
+                }
+              }
+            }
+          }
+
           function unlockNewCarTextareas() {
             var globalEdit = isGlobalEditModeActive();
             if (document.body && document.body.classList) {
@@ -1008,7 +1039,8 @@ object WebAppEnhancements {
                 var isUnnamed = card.getAttribute('data-nacho-unnamed-edit') === 'true' || isUnnamedCardTextarea(ta);
                 if (!window.__nachoNewCarIds[id] && !isUnnamed) return;
 
-                var nuevoNombre = (ta.value || '').trim().replace(/\u00A0/g, ' ');
+                var nuevoNombre = centerParenthesesText((ta.value || '').trim().replace(/\u00A0/g, ' '), false);
+                var nuevoNombreView = centerParenthesesText(nuevoNombre, true);
                 if (!nuevoNombre) {
                   ta.focus();
                   return;
@@ -1040,9 +1072,9 @@ object WebAppEnhancements {
                   if (!resp.ok) throw new Error('HTTP ' + resp.status);
                   delete window.__nachoNewCarIds[id];
                   persistUnsavedIds(window.__nachoNewCarIds);
-                  ta.dataset.old = nuevoNombre;
-                  ta.setAttribute('data-old', nuevoNombre);
-                  ta.value = nuevoNombre;
+                  ta.dataset.old = nuevoNombreView;
+                  ta.setAttribute('data-old', nuevoNombreView);
+                  ta.value = nuevoNombreView;
                   ta.classList.remove('nombre-placeholder');
                   ta.classList.remove('nacho-new-car-editable');
                   restoreNormalLockedCard(card, ta);
@@ -1059,6 +1091,23 @@ object WebAppEnhancements {
                   btnGuardar.disabled = false;
                 });
               }, true);
+            }
+
+            if (typeof window.guardarNombre === 'function' && !window.__nachoGuardarNombrePatched) {
+              window.__nachoGuardarNombrePatched = true;
+              var origGuardarNombre = window.guardarNombre;
+              window.guardarNombre = function(btn) {
+                try {
+                  var card = btn && btn.closest ? btn.closest('.ca-card') : null;
+                  var ta = card ? card.querySelector('.nombre-textarea') : null;
+                  if (ta && ta.value && ta.value.indexOf('(') !== -1 && ta.value.indexOf(')') !== -1) {
+                    ta.value = centerParenthesesText(ta.value, false);
+                  }
+                } catch (_gnErr) {}
+                var res = origGuardarNombre.apply(this, arguments);
+                setTimeout(normalizeCardParentheses, 200);
+                return res;
+              };
             }
           }
 
@@ -2313,7 +2362,7 @@ object WebAppEnhancements {
                 continue;
               }
 
-              var text = String(ta.value || '');
+              var text = centerParenthesesText(String(ta.value || ''), true);
               var key = (isLens ? 'L:' : 'M:') + term + '|' + text;
               if (existingHl && existingHl.getAttribute('data-nacho-hl-key') === key) {
                 if (!ta.classList.contains('nacho-hl-hidden')) ta.classList.add('nacho-hl-hidden');
@@ -2618,6 +2667,7 @@ object WebAppEnhancements {
                 window.__nachoMostrarGuardarPatched &&
                 window.__nachoUploadAutoEditPatched &&
                 window.__nachoNewCarSaveHooked &&
+                window.__nachoGuardarNombrePatched &&
                 window.__nachoLogoFnPatched &&
                 window.__nachoLogoInputHooked &&
                 window.__nachoScrollGuardInstalled &&
@@ -2629,6 +2679,7 @@ object WebAppEnhancements {
               }
             }
             unlockNewCarTextareas();
+            normalizeCardParentheses();
             syncSearchRedHighlights();
             consumePendingScrollToCar();
           };
