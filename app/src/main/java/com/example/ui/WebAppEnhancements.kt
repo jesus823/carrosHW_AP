@@ -13,7 +13,7 @@ package com.example.ui
 object WebAppEnhancements {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-enhancements-style-v2';
+          var STYLE_ID = 'nacho-enhancements-style-v3';
           var MODAL_ID = 'nachoLogoPickerModal';
           var UNSAVED_KEY = 'nacho_unsaved_new_car_ids_v1';
 
@@ -45,8 +45,10 @@ object WebAppEnhancements {
           window.__nachoPendingLogoUrl = window.__nachoPendingLogoUrl || '';
 
           function ensureStyles() {
-            var oldSt = document.getElementById('nacho-enhancements-style-v1');
-            if (oldSt && oldSt.parentElement) oldSt.parentElement.removeChild(oldSt);
+            var oldSt1 = document.getElementById('nacho-enhancements-style-v1');
+            if (oldSt1 && oldSt1.parentElement) oldSt1.parentElement.removeChild(oldSt1);
+            var oldSt2 = document.getElementById('nacho-enhancements-style-v2');
+            if (oldSt2 && oldSt2.parentElement) oldSt2.parentElement.removeChild(oldSt2);
             if (document.getElementById(STYLE_ID)) return;
             var st = document.createElement('style');
             st.id = STYLE_ID;
@@ -275,6 +277,57 @@ object WebAppEnhancements {
               '}',
               '.nacho-lp-status.error {',
               '  color: #FCA5A5;',
+              '}',
+              /* Compact car preview inside delete warning modal (#modalEliminar) */
+              '.nacho-del-preview-wrap {',
+              '  display: none;',
+              '  flex-direction: column;',
+              '  align-items: center;',
+              '  justify-content: center;',
+              '  gap: 6px;',
+              '  padding: 18px 16px 0 16px;',
+              '  width: 100%;',
+              '  box-sizing: border-box;',
+              '}',
+              '.nacho-del-preview-wrap.nacho-visible {',
+              '  display: flex;',
+              '}',
+              '.nacho-del-preview-frame {',
+              '  width: 120px;',
+              '  height: 86px;',
+              '  padding: 4px;',
+              '  border-radius: 12px;',
+              '  border: 2px solid rgba(239, 68, 68, 0.45);',
+              '  background: #FFFFFF;',
+              '  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.16);',
+              '  display: flex;',
+              '  align-items: center;',
+              '  justify-content: center;',
+              '  overflow: hidden;',
+              '  box-sizing: border-box;',
+              '}',
+              '.nacho-del-preview-img {',
+              '  max-width: 100%;',
+              '  max-height: 100%;',
+              '  width: auto;',
+              '  height: auto;',
+              '  object-fit: contain;',
+              '  display: block;',
+              '  border-radius: 8px;',
+              '}',
+              '.nacho-del-preview-name {',
+              '  font-size: 12px;',
+              '  font-weight: 600;',
+              '  line-height: 1.25;',
+              '  color: #334155;',
+              '  max-width: 260px;',
+              '  text-align: center;',
+              '  white-space: nowrap;',
+              '  overflow: hidden;',
+              '  text-overflow: ellipsis;',
+              '}',
+              '#modalEliminar .modal-content.nacho-has-del-preview #mensajeModalEliminar {',
+              '  padding-top: 10px !important;',
               '}'
             ].join('\n');
             (document.head || document.documentElement).appendChild(st);
@@ -2677,11 +2730,264 @@ object WebAppEnhancements {
             }
           }
 
+          function isValidPreviewImageUrl(url) {
+            if (!url || typeof url !== 'string') return false;
+            var s = url.trim();
+            if (!s) return false;
+            if (/papelera\.webp/i.test(s)) return false;
+            return /^(https?:\/\/|data:image\/)/i.test(s);
+          }
+
+          function findCatalogRowById(carId) {
+            if (carId === null || carId === undefined || carId === '') return null;
+            var rows = window.__nachoCatalogCache;
+            if (!Array.isArray(rows)) return null;
+            var target = String(carId);
+            for (var i = 0; i < rows.length; i++) {
+              var r = rows[i];
+              if (r && r.id !== undefined && String(r.id) === target) {
+                return r;
+              }
+            }
+            return null;
+          }
+
+          function findCardDomById(carId) {
+            if (carId === null || carId === undefined || carId === '') return null;
+            var target = String(carId);
+            var cards = document.querySelectorAll('.ca-card');
+            for (var i = 0; i < cards.length; i++) {
+              var c = cards[i];
+              if (c.getAttribute('data-id') === target) return c;
+              var sel = c.querySelector('select.categoria-select');
+              if (sel && sel.getAttribute('data-id') === target) return c;
+              var ta = c.querySelector('textarea[data-id]');
+              if (ta && ta.getAttribute('data-id') === target) return c;
+            }
+            return null;
+          }
+
+          function extractCardImageAndName(card, prefer3d) {
+            var res = { imgUrl: '', name: '' };
+            if (!card) return res;
+            var imgs = card.querySelectorAll('img');
+            for (var i = 0; i < imgs.length; i++) {
+              var im = imgs[i];
+              if (im.classList && (im.classList.contains('ca-logo') || im.classList.contains('icono-papelera-boton'))) {
+                continue;
+              }
+              var src = im.getAttribute('src') || im.src || '';
+              if (isValidPreviewImageUrl(src)) {
+                res.imgUrl = src.trim();
+                break;
+              }
+            }
+            var ta = card.querySelector('.nombre-textarea');
+            if (ta) {
+              var val = (typeof ta.value === 'string' ? ta.value : ta.textContent || '').trim();
+              if (val && !/^sin\s+nombre$/i.test(val) && !/^nombre\s+del\s+carro$/i.test(val)) {
+                res.name = val;
+              }
+            }
+            if (prefer3d) {
+              var idAttr = card.getAttribute('data-id');
+              if (!idAttr) {
+                var sel = card.querySelector('select.categoria-select');
+                if (sel) idAttr = sel.getAttribute('data-id');
+              }
+              var row = findCatalogRowById(idAttr);
+              if (row && isValidPreviewImageUrl(row.imagen2d)) {
+                res.imgUrl = row.imagen2d.trim();
+              }
+            }
+            return res;
+          }
+
+          function rememberDeletePreview(id, explicitImg, kind, fallbackCard) {
+            var row = findCatalogRowById(id);
+            var imgUrl = '';
+            if (isValidPreviewImageUrl(explicitImg)) {
+              imgUrl = explicitImg.trim();
+            }
+            if (!imgUrl && row) {
+              if (kind === '3d') {
+                if (isValidPreviewImageUrl(row.imagen2d)) imgUrl = row.imagen2d.trim();
+                else if (isValidPreviewImageUrl(row.imagen)) imgUrl = row.imagen.trim();
+              } else {
+                if (isValidPreviewImageUrl(row.imagen)) imgUrl = row.imagen.trim();
+                else if (isValidPreviewImageUrl(row.imagen2d)) imgUrl = row.imagen2d.trim();
+              }
+            }
+            var name = '';
+            if (row && typeof row.nombre === 'string') {
+              var rn = row.nombre.trim();
+              if (rn && !/^sin\s+nombre$/i.test(rn)) {
+                name = rn;
+              }
+            }
+            var card = fallbackCard || findCardDomById(id);
+            if ((!imgUrl || !name) && card) {
+              var domInfo = extractCardImageAndName(card, kind === '3d');
+              if (!imgUrl && domInfo.imgUrl) imgUrl = domInfo.imgUrl;
+              if (!name && domInfo.name) name = domInfo.name;
+            }
+            if (name) {
+              name = centerParenthesesText(name, false);
+            }
+            window.__nachoPendingDeletePreview = {
+              id: id !== undefined && id !== null ? String(id) : '',
+              imgUrl: imgUrl,
+              name: name,
+              kind: kind || 'principal'
+            };
+          }
+
+          function ensureDeletePreviewElements() {
+            var modalEl = document.getElementById('modalEliminar');
+            if (!modalEl) return null;
+            var msgEl = document.getElementById('mensajeModalEliminar');
+            var contentEl = modalEl.querySelector('.modal-content');
+            if (!contentEl || !msgEl) return null;
+            var wrap = document.getElementById('nachoDeletePreviewWrap');
+            if (!wrap) {
+              wrap = document.createElement('div');
+              wrap.id = 'nachoDeletePreviewWrap';
+              wrap.className = 'nacho-del-preview-wrap';
+
+              var frame = document.createElement('div');
+              frame.className = 'nacho-del-preview-frame';
+
+              var img = document.createElement('img');
+              img.id = 'nachoDeletePreviewImg';
+              img.className = 'nacho-del-preview-img';
+              img.alt = 'Foto a eliminar';
+              img.onerror = function() {
+                wrap.classList.remove('nacho-visible');
+                contentEl.classList.remove('nacho-has-del-preview');
+              };
+
+              var nameEl = document.createElement('div');
+              nameEl.id = 'nachoDeletePreviewName';
+              nameEl.className = 'nacho-del-preview-name';
+
+              frame.appendChild(img);
+              wrap.appendChild(frame);
+              wrap.appendChild(nameEl);
+              msgEl.parentNode.insertBefore(wrap, msgEl);
+            }
+            return {
+              modalEl: modalEl,
+              contentEl: contentEl,
+              wrap: wrap,
+              img: document.getElementById('nachoDeletePreviewImg'),
+              nameEl: document.getElementById('nachoDeletePreviewName')
+            };
+          }
+
+          function clearDeleteModalPreview() {
+            var els = ensureDeletePreviewElements();
+            if (!els) return;
+            els.wrap.classList.remove('nacho-visible');
+            els.contentEl.classList.remove('nacho-has-del-preview');
+            if (els.img) els.img.removeAttribute('src');
+            if (els.nameEl) {
+              els.nameEl.textContent = '';
+              els.nameEl.style.display = 'none';
+            }
+          }
+
+          function renderDeleteModalPreview() {
+            var els = ensureDeletePreviewElements();
+            if (!els) return;
+            var info = window.__nachoPendingDeletePreview;
+            if (!info || !isValidPreviewImageUrl(info.imgUrl)) {
+              clearDeleteModalPreview();
+              return;
+            }
+            if (els.img.getAttribute('src') !== info.imgUrl) {
+              els.img.src = info.imgUrl;
+            }
+            if (info.name) {
+              els.nameEl.textContent = info.name;
+              els.nameEl.style.display = '';
+            } else {
+              els.nameEl.textContent = '';
+              els.nameEl.style.display = 'none';
+            }
+            els.wrap.classList.add('nacho-visible');
+            els.contentEl.classList.add('nacho-has-del-preview');
+          }
+
+          function installDeletePreview() {
+            if (!window.__nachoDeleteClickCaptureBound) {
+              window.__nachoDeleteClickCaptureBound = true;
+              document.addEventListener('click', function(e) {
+                var target = e.target;
+                if (!target || typeof target.closest !== 'function') return;
+                var btn = target.closest('.btn-papelera-imagen, .btn-borrar-tarjeta');
+                if (!btn) return;
+                var card = btn.closest('.ca-card');
+                if (!card) return;
+                var is3d = !!(btn.closest('.fila-imagen-3d') || /3D/i.test(btn.getAttribute('title') || ''));
+                var isCard = btn.classList.contains('btn-borrar-tarjeta');
+                var kind = isCard ? 'tarjeta' : (is3d ? '3d' : 'principal');
+                var idAttr = card.getAttribute('data-id');
+                if (!idAttr) {
+                  var sel = card.querySelector('select.categoria-select');
+                  if (sel) idAttr = sel.getAttribute('data-id');
+                }
+                if (!idAttr) {
+                  var ta = card.querySelector('textarea[data-id]');
+                  if (ta) idAttr = ta.getAttribute('data-id');
+                }
+                rememberDeletePreview(idAttr, '', kind, card);
+              }, true);
+            }
+
+            var delFns = [
+              { name: 'eliminarImagenPrincipal', kind: 'principal' },
+              { name: 'eliminarImagen3D', kind: '3d' },
+              { name: 'eliminarTarjetaCompleta', kind: 'tarjeta' }
+            ];
+            for (var i = 0; i < delFns.length; i++) {
+              (function(spec) {
+                var flag = '__nachoDelPreviewWrapped_' + spec.name;
+                if (typeof window[spec.name] === 'function' && !window[flag]) {
+                  window[flag] = true;
+                  var orig = window[spec.name];
+                  window[spec.name] = function(id, imagenActual) {
+                    rememberDeletePreview(id, imagenActual, spec.kind, null);
+                    return orig.apply(this, arguments);
+                  };
+                }
+              })(delFns[i]);
+            }
+
+            var modalEl = document.getElementById('modalEliminar');
+            if (modalEl && !modalEl.getAttribute('data-nacho-del-preview-bound')) {
+              modalEl.setAttribute('data-nacho-del-preview-bound', 'true');
+              modalEl.addEventListener('show.bs.modal', function() {
+                renderDeleteModalPreview();
+              });
+              modalEl.addEventListener('shown.bs.modal', function() {
+                renderDeleteModalPreview();
+              });
+              modalEl.addEventListener('hidden.bs.modal', function() {
+                clearDeleteModalPreview();
+                window.__nachoPendingDeletePreview = null;
+              });
+            }
+            if (modalEl && modalEl.classList.contains('show')) {
+              renderDeleteModalPreview();
+            }
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             installSearchClearAndLensFixes();
             installKeyboardDismissOnNav();
             installParenSpacingGuard();
+            installDeletePreview();
             if (!window.__nachoEnhancementsFullyInstalled) {
               installInstantCatalogCache();
               installNewCarAutoEdit();
