@@ -416,10 +416,36 @@ object WebAppEnhancements {
 
           function centerParenthesesText(text, useNbsp) {
             var sp = useNbsp ? '\u00A0' : ' ';
-            return String(text || '').replace(/\(([^)]*)\)/g, function(_, contenido) {
+            var out = String(text || '');
+            out = out.replace(/\(([^)]*)\)/g, function(_, contenido) {
               var limpio = String(contenido || '').replace(/\u00A0/g, ' ').trim().replace(/\s+/g, sp);
               return limpio ? ('(' + sp + limpio + sp + ')') : '()';
             });
+            // Always enforce EXACTLY 2 spaces between the last character of the name and '('
+            out = out.replace(/([^\s(\u00A0])[ \t\u00A0]*\(/g, '$1  (');
+            return out;
+          }
+
+          function installParenSpacingGuard() {
+            if (window.__nachoParenSpacingGuardInstalled) return;
+            window.__nachoParenSpacingGuardInstalled = true;
+            document.addEventListener('input', function(e) {
+              var ta = e && e.target;
+              if (!ta || !ta.classList || !ta.classList.contains('nombre-textarea')) return;
+              var val = String(ta.value || '');
+              if (val.indexOf('(') === -1) return;
+              // Never allow expanding the gap before '(' beyond 2 spaces even while editing
+              var fixed = val.replace(/([^\s(\u00A0])[ \t\u00A0]{3,}\(/g, '$1  (');
+              if (fixed !== val) {
+                var pos = typeof ta.selectionStart === 'number' ? ta.selectionStart : fixed.length;
+                var diff = val.length - fixed.length;
+                ta.value = fixed;
+                try {
+                  var nextPos = Math.max(0, Math.min(fixed.length, pos - diff));
+                  ta.setSelectionRange(nextPos, nextPos);
+                } catch (_selErr) {}
+              }
+            }, true);
           }
 
           function normalizeCardParentheses() {
@@ -2655,6 +2681,7 @@ object WebAppEnhancements {
             ensureStyles();
             installSearchClearAndLensFixes();
             installKeyboardDismissOnNav();
+            installParenSpacingGuard();
             if (!window.__nachoEnhancementsFullyInstalled) {
               installInstantCatalogCache();
               installNewCarAutoEdit();

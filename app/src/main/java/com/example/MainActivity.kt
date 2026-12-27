@@ -31,13 +31,25 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val container = FrameLayout(this).apply {
-            setBackgroundColor(android.graphics.Color.parseColor("#04060C"))
+            setBackgroundColor(android.graphics.Color.BLACK)
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        val nativeSplash = NativeBootSplashView(this).apply {
+        var timerScheduled = false
+        val nativeSplash = NativeBootSplashView(
+            context = this,
+            onFirstVideoFrame = {
+                if (!timerScheduled) {
+                    timerScheduled = true
+                    mainHandler.postDelayed({
+                        minTimeElapsed = true
+                        maybeDismissSplash()
+                    }, 5000L)
+                }
+            }
+        ).apply {
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -54,12 +66,16 @@ class MainActivity : ComponentActivity() {
             if (!isFinishing && !isDestroyed) {
                 attachComposeWebApp(container)
             }
-        }, 350L)
+        }, 300L)
 
+        // Safety fallback in case a device never emits the first-frame callback
         mainHandler.postDelayed({
-            minTimeElapsed = true
-            maybeDismissSplash()
-        }, 4600L)
+            if (!timerScheduled) {
+                timerScheduled = true
+                minTimeElapsed = true
+                maybeDismissSplash()
+            }
+        }, 6200L)
     }
 
     private fun attachComposeWebApp(container: FrameLayout) {

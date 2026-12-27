@@ -2,7 +2,6 @@ package com.example.ui
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.SurfaceTexture
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.GradientDrawable
@@ -13,8 +12,8 @@ import android.view.Surface
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -24,16 +23,20 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.R
 
 /**
- * Full-screen obsidian startup splash playing the trimmed widescreen intro video
- * (`res/raw/splash_intro.mp4`) in a sleek 16:9 cinema frame with a minimalist
- * bottom progress rail while Compose and WebView load smoothly underneath.
+ * Full-screen seamless black startup splash playing the trimmed widescreen intro video
+ * (`res/raw/splash_intro.mp4`) edge-to-edge with zero border or colored flash.
+ * Shows the exact extracted first frame underneath/over until hardware decoding renders
+ * the first live video frame, making startup look instantaneous.
  */
-class NativeBootSplashView(context: Context) : FrameLayout(context),
-    TextureView.SurfaceTextureListener {
+class NativeBootSplashView(
+    context: Context,
+    private val onFirstVideoFrame: (() -> Unit)? = null
+) : FrameLayout(context), TextureView.SurfaceTextureListener {
 
     private val density = resources.displayMetrics.density
-    private val videoTextureView: TextureView
     private val videoFrame: FrameLayout
+    private val videoTextureView: TextureView
+    private val firstFrameView: ImageView
     private val bottomContainer: LinearLayout
     private val progressBar: ProgressBar
 
@@ -41,60 +44,60 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
     private var videoSurface: Surface? = null
     private var isDismissing = false
     private var isReleased = false
+    private var firstFrameNotified = false
+    private var playbackStarted = false
     private var currentProgress = 12
 
     init {
         isClickable = true
         isFocusable = true
         contentDescription = context.getString(R.string.app_name)
+        setBackgroundColor(Color.BLACK)
 
-        // Deep obsidian radial backdrop matching the app launch theme
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            colors = intArrayOf(
-                Color.parseColor("#0B1020"),
-                Color.parseColor("#04060C")
-            )
-            gradientRadius = 1100f * density
-            setGradientCenter(0.5f, 0.45f)
-        }
-
-        // Subtle glowing outer border frame sized dynamically to 16:9
-        val frameCornerPx = 18f * density
+        // Seamless edge-to-edge 16:9 video container (zero border, zero corner radius, zero colored backdrop)
         videoFrame = FrameLayout(context).apply {
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TL_BR,
-                intArrayOf(
-                    Color.parseColor("#CC38BDF8"),
-                    Color.parseColor("#99FFFFFF"),
-                    Color.parseColor("#CCF5C77E")
-                )
-            ).apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = frameCornerPx
-            }
-            val borderPad = (1.8f * density).toInt().coerceAtLeast(2)
-            setPadding(borderPad, borderPad, borderPad, borderPad)
-            elevation = 16f * density
+            setBackgroundColor(Color.BLACK)
         }
 
-        // Inner rounded TextureView for crisp hardware-accelerated video playback
-        val innerCornerPx = 16.5f * density
         videoTextureView = TextureView(context).apply {
-            isOpaque = false
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, innerCornerPx)
-                }
-            }
-            clipToOutline = true
+            isOpaque = true
             surfaceTextureListener = this@NativeBootSplashView
         }
         videoFrame.addView(
             videoTextureView,
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
         )
+
+        // Exact frame 0 of splash_intro.mp4 shown instantaneously until live decoder renders frame 1
+        firstFrameView = ImageView(context).apply {
+            setImageResource(R.drawable.splash_first_frame)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setBackgroundColor(Color.BLACK)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        videoFrame.addView(
+            firstFrameView,
+            LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+        )
+
+        // Soft top & bottom black feathering so the video dissolves seamlessly into the screen
+        val featherH = (28f * density).toInt().coerceAtLeast(18)
+        val topFeather = View(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.BLACK, Color.TRANSPARENT)
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        val bottomFeather = View(context).apply {
+            background = GradientDrawable(
+                GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(Color.BLACK, Color.TRANSPARENT)
+            )
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        videoFrame.addView(topFeather, LayoutParams(LayoutParams.MATCH_PARENT, featherH, Gravity.TOP))
+        videoFrame.addView(bottomFeather, LayoutParams(LayoutParams.MATCH_PARENT, featherH, Gravity.BOTTOM))
 
         addView(
             videoFrame,
@@ -112,7 +115,7 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
         val trackBg = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = 99f * density
-            setColor(Color.argb(36, 255, 255, 255))
+            setColor(Color.argb(38, 255, 255, 255))
         }
         val fillGradient = GradientDrawable(
             GradientDrawable.Orientation.LEFT_RIGHT,
@@ -191,20 +194,18 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
         val availableW = MeasureSpec.getSize(widthMeasureSpec)
         val availableH = MeasureSpec.getSize(heightMeasureSpec)
         if (availableW > 0 && availableH > 0) {
-            val sideMargin = (14f * density).toInt()
-            val maxCardW = (availableW - sideMargin * 2).coerceAtLeast(160)
-            val maxCardH = (availableH * 0.62f).toInt().coerceAtLeast(90)
-            var cardW = maxCardW
-            var cardH = (cardW * 9) / 16
+            // Edge-to-edge full width matching letterbox-free 720:596 splash video (nearly 2x taller than 16:9 letterboxed!)
+            val maxCardH = (availableH * 0.72f).toInt().coerceAtLeast(120)
+            var cardW = availableW
+            var cardH = (cardW * 596) / 720
             if (cardH > maxCardH) {
                 cardH = maxCardH
-                cardW = (cardH * 16) / 9
+                cardW = (cardH * 720) / 596
             }
             val lp = videoFrame.layoutParams as LayoutParams
             if (lp.width != cardW || lp.height != cardH) {
                 lp.width = cardW
                 lp.height = cardH
-                lp.bottomMargin = (18f * density).toInt()
                 videoFrame.layoutParams = lp
             }
             val maxBarW = minOf((280f * density).toInt(), (availableW - (72f * density).toInt()).coerceAtLeast(120))
@@ -229,12 +230,21 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
         isDismissing = true
         animate()
             .alpha(0f)
-            .setDuration(320L)
+            .setDuration(280L)
             .withEndAction {
                 releasePlayer()
                 onFinished()
             }
             .start()
+    }
+
+    private fun revealLiveVideoFrame() {
+        if (firstFrameNotified) return
+        firstFrameNotified = true
+        post {
+            firstFrameView.visibility = View.GONE
+            onFirstVideoFrame?.invoke()
+        }
     }
 
     override fun onSurfaceTextureAvailable(surfaceTexture: SurfaceTexture, width: Int, height: Int) {
@@ -248,12 +258,17 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
         return true
     }
 
-    override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) = Unit
+    override fun onSurfaceTextureUpdated(surfaceTexture: SurfaceTexture) {
+        if (playbackStarted && !firstFrameNotified) {
+            revealLiveVideoFrame()
+        }
+    }
 
     private fun startPlayback(surfaceTexture: SurfaceTexture) {
         if (isReleased || isDismissing) return
         releasePlayer()
         isReleased = false
+        playbackStarted = false
         val surface = Surface(surfaceTexture)
         videoSurface = surface
 
@@ -265,24 +280,36 @@ class NativeBootSplashView(context: Context) : FrameLayout(context),
             mp.setSurface(surface)
             mp.setVolume(0f, 0f)
             mp.isLooping = true
+            mp.setOnInfoListener { _, what, _ ->
+                if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                    revealLiveVideoFrame()
+                    true
+                } else {
+                    false
+                }
+            }
             mp.setOnPreparedListener { player ->
                 if (!isReleased && !isDismissing) {
+                    playbackStarted = true
                     runCatching { player.start() }
                 }
             }
             mp.setOnErrorListener { _, _, _ ->
                 releasePlayer()
+                revealLiveVideoFrame()
                 true
             }
             mp.prepareAsync()
             mediaPlayer = mp
         }.onFailure {
             releasePlayer()
+            revealLiveVideoFrame()
         }
     }
 
     private fun releasePlayer() {
         isReleased = true
+        playbackStarted = false
         mediaPlayer?.let { mp ->
             runCatching {
                 if (mp.isPlaying) mp.stop()
