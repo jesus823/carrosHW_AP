@@ -279,7 +279,7 @@ class NativeBootSplashView(
             }
             mp.setSurface(surface)
             mp.setVolume(0f, 0f)
-            mp.isLooping = true
+            mp.isLooping = false
             mp.setOnInfoListener { _, what, _ ->
                 if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
                     revealLiveVideoFrame()

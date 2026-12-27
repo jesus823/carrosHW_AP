@@ -13,7 +13,7 @@ package com.example.ui
 object WebAppEnhancements {
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-enhancements-style-v3';
+          var STYLE_ID = 'nacho-enhancements-style-v5';
           var MODAL_ID = 'nachoLogoPickerModal';
           var UNSAVED_KEY = 'nacho_unsaved_new_car_ids_v1';
 
@@ -45,10 +45,11 @@ object WebAppEnhancements {
           window.__nachoPendingLogoUrl = window.__nachoPendingLogoUrl || '';
 
           function ensureStyles() {
-            var oldSt1 = document.getElementById('nacho-enhancements-style-v1');
-            if (oldSt1 && oldSt1.parentElement) oldSt1.parentElement.removeChild(oldSt1);
-            var oldSt2 = document.getElementById('nacho-enhancements-style-v2');
-            if (oldSt2 && oldSt2.parentElement) oldSt2.parentElement.removeChild(oldSt2);
+            var oldIds = ['nacho-enhancements-style-v1', 'nacho-enhancements-style-v2', 'nacho-enhancements-style-v3', 'nacho-enhancements-style-v4'];
+            for (var oi = 0; oi < oldIds.length; oi++) {
+              var oldEl = document.getElementById(oldIds[oi]);
+              if (oldEl && oldEl.parentElement) oldEl.parentElement.removeChild(oldEl);
+            }
             if (document.getElementById(STYLE_ID)) return;
             var st = document.createElement('style');
             st.id = STYLE_ID;
@@ -328,6 +329,75 @@ object WebAppEnhancements {
               '}',
               '#modalEliminar .modal-content.nacho-has-del-preview #mensajeModalEliminar {',
               '  padding-top: 10px !important;',
+              '}',
+              /* Search autocomplete dropdown */
+              '#zonaBuscar.nacho-ac-open {',
+              '  position: relative !important;',
+              '  z-index: 420 !important;',
+              '}',
+              '#nachoSearchSuggestBox {',
+              '  position: absolute;',
+              '  top: calc(100% + 5px);',
+              '  left: 0;',
+              '  right: 0;',
+              '  z-index: 450;',
+              '  display: none;',
+              '  flex-direction: column;',
+              '  max-height: 236px;',
+              '  overflow-y: auto;',
+              '  -webkit-overflow-scrolling: touch;',
+              '  background: rgba(255, 255, 255, 0.98);',
+              '  border: 1.5px solid rgba(59, 130, 246, 0.42);',
+              '  border-radius: 14px;',
+              '  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.34);',
+              '  padding: 4px;',
+              '  box-sizing: border-box;',
+              '}',
+              '#nachoSearchSuggestBox.nacho-open {',
+              '  display: flex;',
+              '}',
+              '.nacho-ac-item {',
+              '  width: 100%;',
+              '  min-height: 44px;',
+              '  padding: 9px 12px;',
+              '  border: 0;',
+              '  border-radius: 10px;',
+              '  background: transparent;',
+              '  color: #0F172A;',
+              '  display: flex;',
+              '  align-items: center;',
+              '  justify-content: space-between;',
+              '  gap: 8px;',
+              '  text-align: left;',
+              '  font-size: 14px;',
+              '  font-weight: 500;',
+              '  line-height: 1.25;',
+              '  cursor: pointer;',
+              '  touch-action: manipulation;',
+              '  box-sizing: border-box;',
+              '}',
+              '.nacho-ac-item + .nacho-ac-item {',
+              '  border-top: 1px solid rgba(15, 23, 42, 0.06);',
+              '}',
+              '.nacho-ac-item:active {',
+              '  background: rgba(59, 130, 246, 0.14);',
+              '}',
+              '.nacho-ac-text {',
+              '  flex: 1 1 auto;',
+              '  min-width: 0;',
+              '  white-space: nowrap;',
+              '  overflow: hidden;',
+              '  text-overflow: ellipsis;',
+              '}',
+              '.nacho-ac-match {',
+              '  color: #1D4ED8;',
+              '  font-weight: 800;',
+              '}',
+              '.nacho-ac-arrow {',
+              '  flex: 0 0 auto;',
+              '  color: #64748B;',
+              '  font-size: 13px;',
+              '  font-weight: 700;',
               '}'
             ].join('\n');
             (document.head || document.documentElement).appendChild(st);
@@ -2504,6 +2574,7 @@ object WebAppEnhancements {
                 window.__nachoUserTypedSearch = false;
                 window.__nachoLastManualSearch = '';
                 window.__nachoLastLensSearch = '';
+                if (typeof window.__nachoHideSearchSuggest === 'function') window.__nachoHideSearchSuggest();
                 try { input.dispatchEvent(new Event('input', { bubbles: true })); } catch (_ev) {}
                 updateSearchClearVisibility();
                 var lensBanner = document.getElementById('textoLensPersistente');
@@ -2598,6 +2669,7 @@ object WebAppEnhancements {
                 if (shouldBlockEmptySearch()) {
                   return;
                 }
+                if (typeof window.__nachoHideSearchSuggest === 'function') window.__nachoHideSearchSuggest();
                 dismissKeyboardForNavigation();
                 var input = document.getElementById('inputBuscar');
                 var valBefore = input ? String(input.value || '').trim() : '';
@@ -2684,6 +2756,9 @@ object WebAppEnhancements {
           };
 
           function dismissKeyboardForNavigation() {
+            if (typeof window.__nachoHideSearchSuggest === 'function') {
+              window.__nachoHideSearchSuggest();
+            }
             try {
               var ae = document.activeElement;
               if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable)) {
@@ -2982,9 +3057,311 @@ object WebAppEnhancements {
             }
           }
 
+          function normalizeForSuggest(str) {
+            var s = String(str || '').toLowerCase();
+            try {
+              s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            } catch (_nErr) {}
+            return s.replace(/\s+/g, ' ').trim();
+          }
+
+          function cleanCarTitleForSuggest(rawName) {
+            var s = String(rawName || '').trim();
+            if (!s) return '';
+            if (/^sin\s+nombre$/i.test(s) || /^nombre\s+del\s+carro$/i.test(s)) return '';
+            // Remove trailing tag parentheses like "( HW )" or "( MX )" for cleaner word/title matching
+            s = s.replace(/\s*\([^()]*\)\s*$/g, '').replace(/\s+/g, ' ').trim();
+            return s;
+          }
+
+          function getSuggestIndex() {
+            var rows = Array.isArray(window.__nachoCatalogCache) ? window.__nachoCatalogCache : null;
+            var cacheLen = rows ? rows.length : -1;
+            var prev = window.__nachoSuggestIndex;
+            if (prev && prev.rowsRef === rows && prev.len === cacheLen && (Date.now() - prev.ts < 8000)) {
+              return prev;
+            }
+            var titles = [];
+            var seenTitle = Object.create(null);
+            var wordMap = Object.create(null);
+
+            var pushName = function(raw) {
+              var clean = cleanCarTitleForSuggest(raw);
+              if (!clean) return;
+              var norm = normalizeForSuggest(clean);
+              if (!norm) return;
+              if (!seenTitle[norm]) {
+                seenTitle[norm] = true;
+                titles.push({ display: clean, norm: norm });
+              }
+              var parts = clean.split(/[\s\-_/]+/);
+              var seenWordInCar = Object.create(null);
+              for (var p = 0; p < parts.length; p++) {
+                var w = parts[p].replace(/[^0-9A-Za-zÀ-ÿ]/g, '').trim();
+                if (w.length < 3) continue;
+                var wn = normalizeForSuggest(w);
+                if (!wn || wn.length < 3) continue;
+                if (seenWordInCar[wn]) continue;
+                seenWordInCar[wn] = true;
+                if (!wordMap[wn]) {
+                  wordMap[wn] = { display: w.toUpperCase(), norm: wn, count: 1 };
+                } else {
+                  wordMap[wn].count += 1;
+                }
+              }
+            };
+
+            if (rows && rows.length) {
+              for (var i = 0; i < rows.length; i++) {
+                if (rows[i] && rows[i].nombre) pushName(rows[i].nombre);
+              }
+            }
+            if (!titles.length) {
+              var tas = document.querySelectorAll('#ca-container .nombre-textarea');
+              for (var j = 0; j < tas.length; j++) {
+                var val = typeof tas[j].value === 'string' ? tas[j].value : (tas[j].textContent || '');
+                pushName(val);
+              }
+            }
+            var words = [];
+            var keys = Object.keys(wordMap);
+            for (var k = 0; k < keys.length; k++) {
+              words.push(wordMap[keys[k]]);
+            }
+            words.sort(function(a, b) {
+              if (b.count !== a.count) return b.count - a.count;
+              if (a.norm.length !== b.norm.length) return a.norm.length - b.norm.length;
+              return a.norm < b.norm ? -1 : 1;
+            });
+            var idx = { rowsRef: rows, len: cacheLen, ts: Date.now(), titles: titles, words: words };
+            window.__nachoSuggestIndex = idx;
+            return idx;
+          }
+
+          function buildSearchSuggestions(rawInput) {
+            var raw = String(rawInput || '');
+            var trimmedLeft = raw.replace(/^\s+/, '');
+            if (!trimmedLeft || trimmedLeft.length < 2) return [];
+            var hasTrailingSpace = /\s$/.test(raw);
+            var fullNorm = normalizeForSuggest(trimmedLeft);
+            if (!fullNorm || fullNorm.length < 2) return [];
+
+            var idx = getSuggestIndex();
+            var results = [];
+            var seenVal = Object.create(null);
+            var MAX = 6;
+
+            var lastSpace = trimmedLeft.lastIndexOf(' ');
+            var isMultiWord = lastSpace > 0;
+            var prefixPart = isMultiWord ? trimmedLeft.slice(0, lastSpace + 1) : '';
+            var lastToken = hasTrailingSpace ? '' : (isMultiWord ? trimmedLeft.slice(lastSpace + 1) : trimmedLeft);
+            var lastNorm = normalizeForSuggest(lastToken);
+
+            // 1. Single-word prefix matches (e.g., "toyo" -> "TOYOTA")
+            if (lastNorm && lastNorm.length >= 2 && !hasTrailingSpace) {
+              var typedIsDigit = /^\d/.test(lastNorm);
+              var wordMatches = [];
+              for (var wi = 0; wi < idx.words.length; wi++) {
+                var w = idx.words[wi];
+                if (w.norm.indexOf(lastNorm) !== 0) continue;
+                if (w.norm === lastNorm) continue;
+                if (!typedIsDigit && /^\d+$/.test(w.norm)) continue;
+                wordMatches.push(w);
+              }
+              var wordLimit = isMultiWord ? 2 : 3;
+              for (var wm = 0; wm < wordMatches.length && results.length < wordLimit; wm++) {
+                var ww = wordMatches[wm];
+                var nextVal = prefixPart + ww.display;
+                var nextNorm = normalizeForSuggest(nextVal);
+                if (seenVal[nextNorm]) continue;
+                seenVal[nextNorm] = true;
+                results.push({
+                  kind: 'word',
+                  value: nextVal,
+                  display: ww.display,
+                  matchTerm: lastNorm,
+                  count: ww.count
+                });
+              }
+            }
+
+            // 2. Full car name matches (prefix first, then word-boundary matches)
+            var prefixTitles = [];
+            var innerTitles = [];
+            for (var ti = 0; ti < idx.titles.length; ti++) {
+              var t = idx.titles[ti];
+              if (t.norm === fullNorm) continue;
+              if (t.norm.indexOf(fullNorm) === 0) {
+                prefixTitles.push(t);
+              } else if (t.norm.indexOf(' ' + fullNorm) !== -1) {
+                innerTitles.push(t);
+              } else if (isMultiWord && lastNorm && lastNorm.length >= 2) {
+                var prefixNorm = normalizeForSuggest(prefixPart);
+                if (prefixNorm && t.norm.indexOf(prefixNorm) !== -1 && t.norm.indexOf(' ' + lastNorm) !== -1) {
+                  innerTitles.push(t);
+                }
+              }
+            }
+            prefixTitles.sort(function(a, b) {
+              return a.norm.length - b.norm.length || (a.norm < b.norm ? -1 : 1);
+            });
+            innerTitles.sort(function(a, b) {
+              return a.norm.length - b.norm.length || (a.norm < b.norm ? -1 : 1);
+            });
+            var combinedTitles = prefixTitles.concat(innerTitles);
+            for (var ci = 0; ci < combinedTitles.length && results.length < MAX; ci++) {
+              var ct = combinedTitles[ci];
+              if (seenVal[ct.norm]) continue;
+              seenVal[ct.norm] = true;
+              results.push({
+                kind: 'full',
+                value: ct.display,
+                display: ct.display,
+                matchTerm: fullNorm,
+                count: 0
+              });
+            }
+            return results;
+          }
+
+          function appendHighlightedSuggestText(parentEl, display, matchTerm) {
+            var normDisp = normalizeForSuggest(display);
+            var rawDisp = String(display || '');
+            var m = String(matchTerm || '');
+            var idx = m ? normDisp.indexOf(m) : -1;
+            // Fallback exact case-insensitive scan on rawDisp when length matches cleanly
+            if (idx >= 0 && normDisp.length === rawDisp.length) {
+              if (idx > 0) parentEl.appendChild(document.createTextNode(rawDisp.slice(0, idx)));
+              var strong = document.createElement('span');
+              strong.className = 'nacho-ac-match';
+              strong.textContent = rawDisp.slice(idx, idx + m.length);
+              parentEl.appendChild(strong);
+              if (idx + m.length < rawDisp.length) {
+                parentEl.appendChild(document.createTextNode(rawDisp.slice(idx + m.length)));
+              }
+            } else {
+              parentEl.textContent = rawDisp;
+            }
+          }
+
+          function hideSearchSuggest() {
+            var box = document.getElementById('nachoSearchSuggestBox');
+            if (box) box.classList.remove('nacho-open');
+            var zona = document.getElementById('zonaBuscar');
+            if (zona) zona.classList.remove('nacho-ac-open');
+          }
+
+          window.__nachoHideSearchSuggest = hideSearchSuggest;
+
+          function renderSearchSuggestions() {
+            var input = document.getElementById('inputBuscar');
+            var wrap = document.getElementById('nachoSearchInputWrap');
+            var zona = document.getElementById('zonaBuscar');
+            if (!input || !wrap) return;
+            if (document.activeElement !== input) {
+              hideSearchSuggest();
+              return;
+            }
+            var box = document.getElementById('nachoSearchSuggestBox');
+            if (!box) {
+              box = document.createElement('div');
+              box.id = 'nachoSearchSuggestBox';
+              box.setAttribute('role', 'listbox');
+              box.setAttribute('aria-label', 'Sugerencias de búsqueda');
+              wrap.appendChild(box);
+            }
+            var items = buildSearchSuggestions(input.value);
+            if (!items.length) {
+              hideSearchSuggest();
+              return;
+            }
+            while (box.firstChild) box.removeChild(box.firstChild);
+            for (var i = 0; i < items.length; i++) {
+              (function(item) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'nacho-ac-item';
+                btn.setAttribute('role', 'option');
+
+                var txtSpan = document.createElement('span');
+                txtSpan.className = 'nacho-ac-text';
+                appendHighlightedSuggestText(txtSpan, item.display, item.matchTerm);
+                btn.appendChild(txtSpan);
+
+                var arrow = document.createElement('span');
+                arrow.className = 'nacho-ac-arrow';
+                arrow.textContent = '\u2196';
+                btn.appendChild(arrow);
+
+                var applyPick = function(ev) {
+                  if (ev) {
+                    ev.preventDefault();
+                    ev.stopPropagation();
+                  }
+                  var inp = document.getElementById('inputBuscar');
+                  if (!inp) return;
+                  inp.value = item.value;
+                  window.__nachoUserTypedSearch = true;
+                  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (_ev) {}
+                  updateSearchClearVisibility();
+                  hideSearchSuggest();
+                  try {
+                    inp.focus();
+                    var len = inp.value.length;
+                    if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(len, len);
+                  } catch (_fErr) {}
+                };
+                btn.addEventListener('mousedown', function(e) { e.preventDefault(); });
+                btn.addEventListener('click', applyPick);
+                box.appendChild(btn);
+              })(items[i]);
+            }
+            box.classList.add('nacho-open');
+            if (zona) zona.classList.add('nacho-ac-open');
+          }
+
+          function installSearchAutocomplete() {
+            var input = document.getElementById('inputBuscar');
+            if (!input) return;
+            if (!input.getAttribute('data-nacho-ac-bound')) {
+              input.setAttribute('data-nacho-ac-bound', 'true');
+              input.addEventListener('input', function(e) {
+                if (e && e.isTrusted) {
+                  renderSearchSuggestions();
+                } else if (!String(input.value || '').trim()) {
+                  hideSearchSuggest();
+                }
+              });
+              input.addEventListener('focus', function() {
+                if (String(input.value || '').trim().length >= 2) {
+                  renderSearchSuggestions();
+                }
+              });
+              input.addEventListener('blur', function() {
+                setTimeout(hideSearchSuggest, 160);
+              });
+              input.addEventListener('keydown', function(e) {
+                if (e && (e.key === 'Enter' || e.key === 'Escape')) {
+                  hideSearchSuggest();
+                }
+              });
+            }
+            if (!window.__nachoAcOutsideBound) {
+              window.__nachoAcOutsideBound = true;
+              document.addEventListener('click', function(e) {
+                var target = e.target;
+                if (!target || typeof target.closest !== 'function') return;
+                if (!target.closest('#nachoSearchInputWrap')) {
+                  hideSearchSuggest();
+                }
+              }, true);
+            }
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
             installSearchClearAndLensFixes();
+            installSearchAutocomplete();
             installKeyboardDismissOnNav();
             installParenSpacingGuard();
             installDeletePreview();
