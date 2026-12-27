@@ -920,6 +920,15 @@ object WebNewCarPlacer {
                 setStatus('Ubicado ✓', 'ok');
                 setTimeout(function() {
                   closePlacementOverlay();
+                  try {
+                    if (window.sessionStorage) {
+                      window.sessionStorage.setItem('nacho_scroll_to_car_v1', JSON.stringify({
+                        id: finalIdForNewCar,
+                        imagen: newCarRow && newCarRow.imagen ? String(newCarRow.imagen) : '',
+                        at: Date.now()
+                      }));
+                    }
+                  } catch (_scErr) {}
                   if (savedSnap) saveFreshCatalogForReload(savedSnap);
                   try {
                     window.location.replace(window.location.pathname || '/');

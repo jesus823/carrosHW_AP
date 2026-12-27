@@ -2538,15 +2538,19 @@ object WebAppEnhancements {
           }
 
           window.__nachoSetImePadding = function(dp) {
-            var px = parseInt(dp, 10) || 0;
+            var px = Math.max(0, parseInt(dp, 10) || 0);
             if (!document.body) return;
             if (px > 0) {
+              document.documentElement.style.setProperty('--nacho-ime-px', px + 'px');
+              document.body.classList.add('nacho-ime-open');
               document.body.style.setProperty('padding-bottom', (92 + px) + 'px', 'important');
               var ae = document.activeElement;
               if (ae && ae.tagName === 'TEXTAREA' && ae.closest && ae.closest('.ca-card')) {
                 try { ae.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_s) {}
               }
             } else {
+              document.documentElement.style.removeProperty('--nacho-ime-px');
+              document.body.classList.remove('nacho-ime-open');
               document.body.style.removeProperty('padding-bottom');
             }
           };
