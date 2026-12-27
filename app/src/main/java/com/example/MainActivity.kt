@@ -49,17 +49,17 @@ class MainActivity : ComponentActivity() {
         splashView = nativeSplash
         setContentView(container)
 
-        // TextureView SplashRenderThread runs off the main thread, so Compose + WebView mount underneath with zero animation pause
+        // Hardware-accelerated TextureView plays the intro video smoothly while Compose + WebView mount underneath
         mainHandler.postDelayed({
             if (!isFinishing && !isDestroyed) {
                 attachComposeWebApp(container)
             }
-        }, 450L)
+        }, 350L)
 
         mainHandler.postDelayed({
             minTimeElapsed = true
             maybeDismissSplash()
-        }, 3800L)
+        }, 4600L)
     }
 
     private fun attachComposeWebApp(container: FrameLayout) {
