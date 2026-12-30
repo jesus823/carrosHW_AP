@@ -30,6 +30,7 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -960,7 +961,35 @@ fun createConfiguredWebView(
         "AndroidUpdaterBridge"
     )
 
+    val appContext = context.applicationContext
     webView.webViewClient = object : WebViewClient() {
+        override fun shouldInterceptRequest(
+            view: WebView?,
+            request: WebResourceRequest?
+        ): WebResourceResponse? {
+            val reqUrl = request?.url?.toString()?.lowercase().orEmpty()
+            if (
+                reqUrl.contains("__nacho_assets/delorean_loop.webp") ||
+                reqUrl.contains("delorean-dmc-delorean-car")
+            ) {
+                return runCatching {
+                    val headers = mapOf(
+                        "Cache-Control" to "public, max-age=31536000",
+                        "Access-Control-Allow-Origin" to "*"
+                    )
+                    WebResourceResponse(
+                        "image/webp",
+                        null,
+                        200,
+                        "OK",
+                        headers,
+                        appContext.assets.open("delorean_loop.webp")
+                    )
+                }.getOrNull()
+            }
+            return super.shouldInterceptRequest(view, request)
+        }
+
         override fun shouldOverrideUrlLoading(
             view: WebView?,
             request: WebResourceRequest?

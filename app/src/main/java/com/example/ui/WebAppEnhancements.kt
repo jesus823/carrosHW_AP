@@ -2615,6 +2615,10 @@ object WebAppEnhancements {
             }
 
             var btnLens = document.getElementById('btnLensCamara');
+            var searchWrap = document.getElementById('nachoSearchInputWrap');
+            if (btnLens && searchWrap && btnLens.parentElement !== searchWrap) {
+              searchWrap.appendChild(btnLens);
+            }
             if (btnLens && !btnLens.getAttribute('data-nacho-lens-bound')) {
               btnLens.setAttribute('data-nacho-lens-bound', 'true');
               btnLens.addEventListener('click', function() {
@@ -3358,8 +3362,22 @@ object WebAppEnhancements {
             }
           }
 
+          function ensureAnimatedDeloreanLogo() {
+            var logos = document.querySelectorAll('img.logo-centro');
+            var target = 'https://nachocarroshwbd.vercel.app/__nacho_assets/delorean_loop.webp';
+            for (var i = 0; i < logos.length; i++) {
+              var im = logos[i];
+              var cur = String(im.getAttribute('src') || '');
+              if (cur !== target) {
+                im.setAttribute('src', target);
+                im.setAttribute('alt', 'DeLorean');
+              }
+            }
+          }
+
           window.__nachoSyncEnhancements = function() {
             ensureStyles();
+            ensureAnimatedDeloreanLogo();
             installSearchClearAndLensFixes();
             installSearchAutocomplete();
             installKeyboardDismissOnNav();
