@@ -13,10 +13,10 @@ object WebEleganceTheme {
 
     fun buildJsInjector(): String = """
         (function() {
-          var STYLE_ID = 'nacho-elegance-theme-v21';
+          var STYLE_ID = 'nacho-elegance-theme-v22';
 
           function ensureStylesheet() {
-            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14', 'nacho-elegance-theme-v15', 'nacho-elegance-theme-v16', 'nacho-elegance-theme-v17', 'nacho-elegance-theme-v18', 'nacho-elegance-theme-v19', 'nacho-elegance-theme-v20'];
+            var oldIds = ['nacho-elegance-theme-v1', 'nacho-elegance-theme-v2', 'nacho-elegance-theme-v3', 'nacho-elegance-theme-v4', 'nacho-elegance-theme-v5', 'nacho-elegance-theme-v6', 'nacho-elegance-theme-v7', 'nacho-elegance-theme-v8', 'nacho-elegance-theme-v9', 'nacho-elegance-theme-v10', 'nacho-elegance-theme-v11', 'nacho-elegance-theme-v12', 'nacho-elegance-theme-v13', 'nacho-elegance-theme-v14', 'nacho-elegance-theme-v15', 'nacho-elegance-theme-v16', 'nacho-elegance-theme-v17', 'nacho-elegance-theme-v18', 'nacho-elegance-theme-v19', 'nacho-elegance-theme-v20', 'nacho-elegance-theme-v21'];
             for (var oi = 0; oi < oldIds.length; oi++) {
               var oldStyle = document.getElementById(oldIds[oi]);
               if (oldStyle && oldStyle.parentElement) {
@@ -42,6 +42,8 @@ object WebEleganceTheme {
               '.barra-vistas {',
               '  background: linear-gradient(180deg, rgba(8, 13, 24, 0.95) 0%, rgba(10, 16, 30, 0.92) 100%) !important;',
               '  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;',
+              '  gap: 6px !important;',
+              '  padding: 8px clamp(8px, 2.5vw, 14px) !important;',
               '}',
 
               /* Top menu buttons (#btnCategorias, #btnConfig) — preserve original height */
@@ -76,6 +78,10 @@ object WebEleganceTheme {
               '  border-radius: 10px !important;',
               '  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.10) !important;',
               '  font-weight: 700 !important;',
+              '  font-size: 10.5px !important;',
+              '  padding: 3px 4px !important;',
+              '  line-height: 1.08 !important;',
+              '  white-space: normal !important;',
               '  transform: none !important;',
               '  scale: 1 !important;',
               '  opacity: 1 !important;',
@@ -98,8 +104,10 @@ object WebEleganceTheme {
               '  filter: none !important;',
               '}',
 
-              /* Hero DeLorean thumbnail — preserve original width/height */
+              /* Hero DeLorean 360° loop — wider widescreen box matching 2.22:1 crop */
               '.logo-centro {',
+              '  width: clamp(132px, 37vw, 184px) !important;',
+              '  height: clamp(60px, 16.7vw, 82px) !important;',
               '  border-radius: 12px !important;',
               '  border: 1.5px solid rgba(56, 189, 248, 0.42) !important;',
               '  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52), 0 0 12px rgba(56, 189, 248, 0.20) !important;',
